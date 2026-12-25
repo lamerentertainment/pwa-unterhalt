@@ -15,7 +15,8 @@ import { dateiname, ergaenze, exportInhalt, istLeer, ladeEntwurf, ladeFaelle, le
 import { istUebernommen, schaetze, uebernimmSteuern, weichtAb } from './ui/steuern.js';
 import { beispiel, musterfall } from './ui/beispiel.js';
 import { sprung, vergiss, zeige, zieleVon } from './ui/sprung.js';
-import { leere, lies, schliesseDokumente, z as belege } from './belege/zustand.js';
+import { KUERZEL } from './belege/nummern.js';
+import { aendereKuerzel, leere, lies, schliesseDokumente, z as belege } from './belege/zustand.js';
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
 import { aktiviereNeueFassung, neueFassung, offlineStatus, starteOffline } from './ui/offline.js';
 
@@ -68,6 +69,15 @@ function springe({ keys, phase, titel, el }) {
   gehe(ziele[0]);
 }
 const zurueck = () => (herkunft?.isConnected ? herkunft : rechts.value).scrollIntoView({ block: 'center' });
+
+// Aus «Mutter» wird «Klägerin»: Belege neu zitieren, ausser das Kürzel wurde von Hand gesetzt
+watch(() => [form.value, ...form.value.eltern.map((e) => e.bezeichnung)], ([f, ...neu], [vor, ...alt]) => {
+  if (f !== vor) return;
+  for (const d of f.dossiers) {
+    const i = f.eltern.findIndex((e) => e.id === d.von);
+    if (i >= 0 && neu[i] !== alt[i] && d.kuerzel === KUERZEL[alt[i]]) aendereKuerzel(f, d, KUERZEL[neu[i]]);
+  }
+});
 
 const steuern = computed(() => (ergebnis.value.fall ? schaetze(form.value, ergebnis.value.fall) : null));
 const steuernAbweichend = computed(() => Boolean(steuern.value?.schaetzung && weichtAb(form.value, ergebnis.value.fall, steuern.value)));

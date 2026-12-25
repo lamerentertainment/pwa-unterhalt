@@ -3,6 +3,7 @@ import * as pdfjs from 'pdfjs-dist';
 import { classifyPage, renderPage } from './ocr/pdfOcr.js';
 import { erkenne } from './ocr/dienst.js';
 import { zuZeilen } from './zeilen.js';
+import { stempelVon } from './nummern.js';
 
 const BASIS = `/vendor/pdfjs-${pdfjs.version}/`;
 pdfjs.GlobalWorkerOptions.workerSrc = `${BASIS}pdf.worker.min.mjs`;
@@ -31,6 +32,15 @@ async function formularfelder(page, viewport) {
     }).filter((s) => s.text.trim());
   });
 }
+// Beilagenstempel kleben oft als Bild oder Anmerkung auf einer sonst digitalen Seite: nur den Seitenkopf erkennen
+const KOPF = 0.18;
+async function leseKopf(page) {
+  const bild = await renderPage(page, 150);
+  const height = Math.round(bild.height * KOPF);
+  const kopf = { ...bild, height, data: bild.data.slice(0, bild.width * height * 4) };
+  return zuZeilen(zuStuecken(await erkenne(kopf), bild.scale));
+}
+const zuStuecken = (zeilen, m) => zeilen.map((z) => ({ text: z.text, score: z.score, neigung: z.skew, x: z.x / m, y: z.y / m, w: z.w / m, h: z.h / m }));
 // Bild mit wenig Text darüber: ein Scan, in den etwas hineingeschrieben wurde. Die Texterkennung liest beides.
 const WENIG_TEXT = 400;
 
@@ -55,13 +65,17 @@ export async function lesePdf(daten, { melde, signal } = {}) {
       if (scanned) {
         try {
           const bild = await renderPage(page, 150);
-          stuecke = (await erkenne(bild)).map((z) => ({ text: z.text, score: z.score, neigung: z.skew, x: z.x / bild.scale, y: z.y / bild.scale, w: z.w / bild.scale, h: z.h / bild.scale }));
+          stuecke = zuStuecken(await erkenne(bild), bild.scale);
         } catch (e) {
           fehler = e.message;
         }
       }
+      const seite = { nr, breite: v.width, hoehe: v.height, quelle: scanned ? 'scan' : 'text', fehler, zeilen: zuZeilen(stuecke) };
+      if (!scanned && !stempelVon(seite) && (reason !== 'no-image' || (await page.getAnnotations()).some((a) => ['Stamp', 'FreeText'].includes(a.subtype)))) {
+        seite.kopf = await leseKopf(page).catch(() => []);
+      }
       page.cleanup();
-      seiten.push({ nr, breite: v.width, hoehe: v.height, quelle: scanned ? 'scan' : 'text', fehler, zeilen: zuZeilen(stuecke) });
+      seiten.push(seite);
     }
     return { pdf, seiten };
   } catch (e) {

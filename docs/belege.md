@@ -36,3 +36,17 @@ PDF → Seiten → Zeilen → Belege → Vorschläge → Bestätigung durch eine
 Beim Übernehmen speichert der Posten Dateiname, Prüfsumme, Seite und Lage des Betrags im PDF (`fundstellen`).
 
 Das PDF selbst liegt unverschlüsselt in der Datenbank des Browsers (IndexedDB, `src/belege/speicher.js`), ausserhalb des Falls. Der Export enthält es als Base64, die Datei wird damit rund ein Drittel grösser als das PDF. Beim Import zählt nur, was zur Prüfsumme passt. PDFs, die weder der offene noch ein gespeicherter Fall braucht, werden gelöscht: sofort, wenn dieses Fenster sie kannte, sonst nach einem Tag (`src/ui/pdfs.js`). Vorschläge, die noch nicht übernommen sind, werden nicht gespeichert.
+
+## Belegnummer und Zitat
+
+Zitiert wird nach Luzerner Übung: «kläg.Bel. 5», «bekl.Bel. 2», «amtl.Bel. 18», bei mehrseitigen Belegen mit der Seite im Beleg («kläg.Bel. 7 S. 1»; so z. B. OGer LU 11 08 146 vom 4. Mai 2009, KGer LU 1F 19 2 vom 29. Oktober 2019). Für Gesuchsteller ist keine publizierte Abkürzung gefunden; «gesuchst.Bel.» und «gesuchsg.Bel.» sind Vorschläge.
+
+Die Nummer kommt vom Stempel oben auf der Seite (`src/belege/nummern.js`):
+
+1. Beschriftet («kläg.Bel. 5», «KB 5», «Beilage 5»): Partei aus dem Stempel, sonst aus dem Kürzel des Dossiers («Zitiert als»).
+2. Keine beschrifteten Stempel im Dossier: blosse Zahlen in einer oberen Ecke, nur als aufsteigende Reihe ab zwei Belegen, immer mit «Nr. prüfen».
+3. Seite ohne Stempel und ohne andere Belegart: Nummer des vorherigen Belegs, mit «Nr. prüfen».
+
+Klebt der Stempel als Bild oder Anmerkung auf einer digitalen Seite, liest die Texterkennung nur deren Kopf (oberste 18 %).
+
+Mit Aktennummer des PDF lautet das Zitat «kläg.Bel. 4, act. 12 S. 3» (Seite im PDF), ohne alles «Belegdossier S. 3» (`src/belege/zitat.js`). Spätere Änderungen ersetzen das Zitat in allen Posten; von Hand geänderte Angaben im Feld «Beleg» bleiben stehen.

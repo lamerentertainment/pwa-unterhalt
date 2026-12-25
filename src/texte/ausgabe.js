@@ -17,7 +17,7 @@ export function blockText(b) {
   ].join('\n');
 }
 
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // HTML zum Einfügen in Word; Tabellen mit eigenen Rahmen, ohne Klassen
 export function blockHtml(b, quellen = false) {

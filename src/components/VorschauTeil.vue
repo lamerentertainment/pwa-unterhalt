@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { dispositivHtml, dispositivText, erwaegungenHtml, erwaegungenText } from '../texte/ausgabe.js';
+import { dispositivHtml, dispositivText, esc, erwaegungenHtml, erwaegungenText } from '../texte/ausgabe.js';
 import { lesbar } from '../ui/formular.js';
 import { F, zeitraum } from '../texte/sprache.js';
 import { kopiere } from '../ui/kopieren.js';
@@ -16,7 +16,10 @@ const ausgabe = computed(() => (ansicht.value === 'dispositiv'
   ? { html: dispositivHtml(t.value.dispositiv), ansicht: dispositivHtml(t.value.dispositiv, 1, true), text: dispositivText(t.value.dispositiv) }
   : { html: erwaegungenHtml(t.value.erwaegungen, nr.value || '1'), ansicht: erwaegungenHtml(t.value.erwaegungen, nr.value || '1', true), text: erwaegungenText(t.value.erwaegungen, nr.value || '1') }));
 // ausgabe.js maskiert alle Eingaben; hier kommen nur die Markierungen der Platzhalter dazu
-const markiert = computed(() => ausgabe.value.ansicht.replace(/\[[^\]<]+\]/g, (m) => `<mark>${m}</mark>`));
+const markiert = computed(() => {
+  const offen = new Set(t.value.offen.map((o) => `[${esc(o)}]`));
+  return ausgabe.value.ansicht.replace(/\[[^\]<]+\]/g, (m) => (offen.has(m) ? `<mark>${m}</mark>` : m));
+});
 const STUFE = { mangel: 'Mankofall', teilweise: 'nicht alle erweiterten Posten gedeckt', familienrechtlich: '' };
 const total = (b) => (b.ehegatte != null ? b.ehegatte : b.bar + b.betreuung);
 function klick(e) {

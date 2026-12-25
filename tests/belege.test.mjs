@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { zuZeilen, kasten } from '../src/belege/zeilen.js';
 import { betraege, bildeBelege, erkenneArt, formel, monateZwischen, personenIn, rhythmus, schlageVor, ZIELE } from '../src/belege/regeln.js';
+import { blattVon, nummerText, parteiAusStempeln, stempelVon } from '../src/belege/nummern.js';
 import { bisher, personenVon, uebernimm } from '../src/belege/uebernahme.js';
 import { betrag, leeresFormular } from '../src/ui/formular.js';
 import { musterfall } from '../src/ui/beispiel.js';
@@ -103,12 +104,12 @@ test('Übernahme ins Formular', () => {
   assert.deepEqual(personenVon(f).map((p) => p.name), ['Martin Muster', 'Sandra Muster', 'Lena Muster', 'Nino Muster']);
   const s = [seite(1, 'KB 4\nMietvertrag\nMieterin: Sandra Muster\nBruttomiete | 1\'860.00')];
   const [b] = bildeBelege(s);
-  assert.equal(b.nr, 'KB 4');
+  assert.equal(b.nr, 'kläg.Bel. 4');
   const [v] = schlageVor(b, s, personenVon(f), 'e2');
   uebernimm(f, { ...v, phase, beleg: b.nr });
   uebernimm(f, { ...v, phase, beleg: b.nr });
   const wohnen = f.eltern[1].bedarf.filter((x) => x.text.startsWith('Wohnkosten'));
-  assert.deepEqual(wohnen.map((x) => [x.art, x.betraege[phase], x.beleg, x.status]), [['wohnkosten', '1860', 'KB 4', 'belegt']]);
+  assert.deepEqual(wohnen.map((x) => [x.art, x.betraege[phase], x.beleg, x.status]), [['wohnkosten', '1860', 'kläg.Bel. 4', 'belegt']]);
   assert.equal(bisher(f, 'e2', v.ziel, phase), '1860');
   uebernimm(f, { ...v, betrag: '130', phase, beleg: 'KB 5', weise: 'zusaetzlich', text: 'Parkplatz' });
   assert.equal(f.eltern[1].bedarf.at(-1).text, 'Parkplatz');
@@ -172,4 +173,42 @@ test('Taggeldabrechnung mit Kinderzulagen; Lohnausweis mit langer dreisprachiger
   assert.equal(erkenneArt(seite(1, "Abrechnung\nHerr\nMuster Georg\nVers. Verdienst\nTaggeld | 189.85\nEntschädigung | 2'126.30\nKinderzulagen | 116.60\nAHV | 109.50\nNetto | 2'055.45\nAuszahlung | 2'055.45").zeilen), 'taggeld');
   const s = [seite(1, 'Lohnausweis\nSandra Muster\n7. Autres prestations – Altre prestazioni Familienzulagen | 2580\n11. Nettolohn | 48080')];
   assert.ok(schlageVor(bildeBelege(s)[0], s, PERSONEN, 'e2')[0].hinweise.some((h) => h.includes('Fr. 2580.')));
+});
+
+// Seite im Format A4 mit Text an bestimmter Stelle: [Text, x, y]
+const a4 = (nr, stuecke, kopf) => {
+  const z = (l) => zuZeilen(l.map(([text, x, y]) => ({ text, x, y, w: text.length * 6, h: 11 })));
+  return { nr, breite: 595, hoehe: 842, zeilen: z(stuecke), ...(kopf && { kopf: z(kopf) }) };
+};
+const TEXT = [['Schreiben ohne Merkmale', 60, 300], ['Freundliche Grüsse', 60, 500], ['Muster', 60, 520], ['Ende', 60, 540]];
+
+test('Stempel in den üblichen Schreibweisen', () => {
+  const s = (t) => { const x = stempelVon(seite(1, `${t}\nMusterfirma\nText`)); return x && `${x.kuerzel} ${x.zahl}`.trim(); };
+  for (const t of ['kläg.Bel. 5', 'kläg. Bel. 5', 'Klägerische Beilage 5', 'klag.Bel. 5', 'KB 5', 'KB-5', 'Klägerischer Beleg Nr. 5', 'Klägerin Beleg 5']) assert.equal(s(t), 'kläg.Bel. 5', t);
+  for (const t of ['bekl.Bel. 12', 'BB 12', 'Beklagtische Beilage 12', 'beklagt. Bel. 12']) assert.equal(s(t), 'bekl.Bel. 12', t);
+  assert.equal(s('amtl.Bel. 3'), 'amtl.Bel. 3');
+  assert.equal(s('Gesuchsgegnerische Beilage 3'), 'gesuchsg.Bel. 3');
+  assert.equal(s('Beilage 7'), '7');
+  for (const t of ['Belegnummer 47110815', 'kb3.stadt@kasse.ch', "Beleg 1'200.00", 'Bekleidung 12', 'Beleg 14.03.2026', 'Klage vom 3. Mai']) assert.equal(s(t), null, t);
+});
+
+test('Nummern je Dossier: Kürzel der Partei, Folgeseiten, Seite im Beleg', () => {
+  const s = [
+    a4(1, [['Beilage 1', 480, 30], ...TEXT]), a4(2, TEXT), a4(3, [['Mietvertrag', 60, 100], ['Bruttomietzins', 60, 200]]),
+    a4(4, TEXT, [['bekl.Bel. 2', 40, 30]]), a4(5, [['Beilage 3', 480, 30], ...TEXT]), a4(6, [['Beilage 3', 480, 30], ...TEXT]),
+  ];
+  const b = bildeBelege(s, 'kläg.Bel.');
+  assert.deepEqual(b.map((x) => [x.seiten, x.nr, x.pruefeNr]), [
+    [[1], 'kläg.Bel. 1', false], [[2], 'kläg.Bel. 1', true], [[3], '', false], [[4], 'bekl.Bel. 2', false], [[5, 6], 'kläg.Bel. 3', false],
+  ]);
+  assert.deepEqual([blattVon(b, b[0], 1), blattVon(b, b[1], 2), blattVon(b, b[2], 3), blattVon(b, b[4], 6)], [1, 2, 0, 2]);
+  assert.equal(parteiAusStempeln(s), 'bekl.Bel.');
+  assert.deepEqual([nummerText(' 4 ', 'kläg.Bel.'), nummerText('4a', ''), nummerText('act. 7', 'kläg.Bel.')], ['kläg.Bel. 4', 'Bel. 4a', 'act. 7']);
+});
+
+test('Blosse Zahl in der Ecke: nur als aufsteigende Reihe und zum Prüfen', () => {
+  const zahl = (nr, n, x = 550) => a4(nr, [[String(n), x, 30], ...TEXT]);
+  assert.deepEqual(bildeBelege([zahl(1, 1), a4(2, TEXT), zahl(3, 2, 30), zahl(4, 3)]).map((b) => [b.nr, b.pruefeNr]), [['Bel. 1', true], ['Bel. 1', true], ['Bel. 2', true], ['Bel. 3', true]]);
+  assert.deepEqual(bildeBelege([a4(1, TEXT), zahl(2, 2)]).map((b) => b.nr), ['', '']);
+  assert.deepEqual(bildeBelege([zahl(1, 1, 300), zahl(2, 2, 300)]).map((b) => b.nr), ['', '']);
 });

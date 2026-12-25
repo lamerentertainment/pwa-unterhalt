@@ -78,7 +78,7 @@ export function leeresFormular() {
     name: '', verfahren: 'eheschutz', ehegattenunterhalt: true,
     eltern: [neuerElternteil('e1', 'm'), neuerElternteil('e2', 'w')],
     kinder: [neuesKind()], phasen: [neuePhase()], bis: '', anpassungen: [],
-    dossiers: [], // eingelesene PDFs: { id: Prüfsumme, datei }; die Dateien liegen in belege/speicher.js
+    dossiers: [], // eingelesene PDFs: { id: Prüfsumme, datei, akte: Aktennummer, kuerzel: 'kläg.Bel.', von: einreichender Elternteil }; die Dateien liegen in belege/speicher.js
     wuerdigung: { obhut: '', ueberschuss: '', beteiligung: '', ehegatte: '' },
     teuerung: 'offen', teuerungStand: '', teuerungPunkte: '',
     geleistet: { aktiv: false, von: 'e1', betrag: '', zeitraum: '' },

@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { ARTEN, ZIELE } from '../belege/regeln.js';
-import { aktualisiere, alle, bestaetige, leere, lies, neuerVorschlag, seiten, verbinde, vorhanden, waehle, z } from '../belege/zustand.js';
+import { aendereKuerzel, aktualisiere, alle, bestaetige, leere, lies, neuerVorschlag, nummeriere, seiten, verbinde, vorhanden, waehle, wechsleEinreicher, z } from '../belege/zustand.js';
 import { hole } from '../belege/speicher.js';
+import { akteVon, kuerzelVon, setzeAkte } from '../belege/zitat.js';
+import { AMTLICH, KUERZEL } from '../belege/nummern.js';
 import LoeschKnopf from './LoeschKnopf.vue';
 import { betrag, dossiersVon, entferneDossier, namenVon } from '../ui/formular.js';
 
@@ -51,7 +53,7 @@ function problem(v) {
     <p class="text-xs text-base-content/70">Das PDF bleibt auf diesem Gerät. Es wird mit dem Fall im Browser gespeichert, beim Exportieren mitgegeben und mit dem Fall gelöscht.</p>
     <div class="grid gap-2 sm:grid-cols-2">
       <label v-for="p in personen" :key="p.id" class="block text-xs">Name in den Belegen: {{ namen[p.id] }}<input v-model.lazy="p.belegname" class="input input-sm w-full" placeholder="Vorname Nachname" /></label>
-      <label class="block text-xs">Eingereicht von<select v-model="z.einreicher" class="select select-sm w-full"><option v-for="e in form.eltern" :key="e.id" :value="e.id">{{ namen[e.id] }}</option></select></label>
+      <label class="block text-xs">Eingereicht von<select :value="z.einreicher" @change="wechsleEinreicher(form, $event.target.value)" class="select select-sm w-full"><option v-for="e in form.eltern" :key="e.id" :value="e.id">{{ namen[e.id] }}</option></select></label>
     </div>
     <p class="text-xs text-base-content/70">Die Namen dienen nur der Zuordnung und erscheinen nicht im Text. Sie werden mit dem Fall gespeichert und exportiert.</p>
     <div class="rounded-box border-2 border-dashed p-4 text-center text-sm" :class="ueber ? 'border-primary bg-base-200' : 'border-base-300'" @dragover.prevent="ueber = true" @dragleave="ueber = false" @drop.prevent="fallen">
@@ -69,13 +71,17 @@ function problem(v) {
       <input ref="datei" type="file" accept="application/pdf,.pdf" class="hidden" aria-label="PDF wählen" @change="gewaehlt" />
     </div>
     <ul v-if="dossiers.length" class="space-y-1 text-sm">
-      <li v-for="d in dossiers" :key="d.id" class="flex items-center gap-2">
-        <span class="min-w-0 flex-1 truncate">{{ d.datei }}</span>
+      <li v-for="d in dossiers" :key="d.id" class="flex flex-wrap items-center gap-2">
+        <span class="min-w-32 flex-1 truncate">{{ d.datei }}</span>
+        <label class="flex items-center gap-1 text-xs">Zitiert als<input :value="kuerzelVon(form, d.id)" list="kuerzel" class="input input-sm w-32" placeholder="z. B. kläg.Bel." :aria-label="`Zitiert als ${d.datei}`" @change="aendereKuerzel(form, d, $event.target.value); $event.target.value = kuerzelVon(form, d.id)" /></label>
+        <label class="flex items-center gap-1 text-xs">Aktennummer<input :value="akteVon(form, d.id)" class="input input-sm w-32" placeholder="wenn üblich" :aria-label="`Aktennummer ${d.datei}`" @change="setzeAkte(form, d, $event.target.value)" /></label>
         <span v-if="d.id === z.pdfId" class="text-xs text-base-content/70">geöffnet</span>
         <button v-else type="button" class="btn btn-ghost btn-xs" :disabled="z.laeuft" @click="erneut(d)">Öffnen</button>
         <LoeschKnopf :titel="`${d.datei} entfernen`" @loeschen="entferne(d)" />
       </li>
     </ul>
+    <p v-if="dossiers.length" class="text-xs text-base-content/70">Die Belegnummern liest die App vom Stempel oben auf der Seite. Zitiert wird zum Beispiel «kläg.Bel. 4», bei mehrseitigen Belegen «kläg.Bel. 4 S. 2». Änderungen wirken auch auf bereits übernommene Beträge.</p>
+    <datalist id="kuerzel"><option v-for="k in [...Object.values(KUERZEL), AMTLICH]" :key="k" :value="k" /></datalist>
     <p v-if="z.fehler" role="alert" class="text-sm text-error">{{ z.fehler }}</p>
     <p v-if="fehlerSeiten.length" role="alert" class="text-sm text-error">Texterkennung fehlgeschlagen auf Seite {{ fehlerSeiten.join(', ') }}.</p>
   </section>
@@ -88,7 +94,8 @@ function problem(v) {
         <select v-model="b.art" class="select select-sm w-56" :aria-label="`Art des Belegs auf Seite ${b.seiten[0]}`" @change="aktualisiere(form, b)">
           <option :value="null">nicht erkannt</option><option v-for="a in ARTEN" :key="a.id" :value="a.id">{{ a.text }}</option>
         </select>
-        <input v-model="b.nr" class="input input-sm w-28" placeholder="Beleg-Nr." :aria-label="`Belegnummer Seite ${b.seiten[0]}`" />
+        <input :value="b.nr" class="input input-sm w-36" placeholder="Nr." title="Belegnummer, wird im Text zitiert. Eine Zahl genügt." @change="$event.target.value = nummeriere(form, { id: z.pdfId, beleg: b.seiten[0], nr: $event.target.value })" :aria-label="`Belegnummer Seite ${b.seiten[0]}`" />
+        <span v-if="b.pruefeNr" class="badge badge-warning badge-sm" :title="b.geerbt ? 'Kein Stempel auf dieser Seite, Nummer des vorherigen Belegs übernommen' : 'Blosse Zahl in der Ecke, könnte eine Seitenzahl sein'">Nr. prüfen</span>
         <button v-if="n && !b.vorschlaege.some((v) => v.status === 'uebernommen')" type="button" class="btn btn-ghost btn-xs ml-auto" title="Diese Seiten gehören zum vorherigen Beleg" @click="verbinde(form, b)">Mit vorherigem verbinden</button>
         <button type="button" class="btn btn-ghost btn-xs" @click="neuerVorschlag(form, b, ZIELE.wohnen)">+ Betrag</button>
       </div>

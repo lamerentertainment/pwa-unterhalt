@@ -5,6 +5,7 @@ import PdfSeite from './PdfSeite.vue';
 import { dokumente, ladeDokument, oeffneDokument } from '../belege/zustand.js';
 
 const props = defineProps({ fundstellen: { type: Array, required: true }, phase: { type: String, default: '' } });
+defineEmits(['nummer']);
 const seiten = computed(() => props.fundstellen.reduce((l, f) => {
   const s = l.find((x) => x.pdf === f.pdf && x.seite === f.seite);
   if (s) s.funde.push(f);
@@ -48,7 +49,8 @@ async function waehle(e) {
     <div class="flex flex-wrap items-center gap-1 text-xs">
       <span class="font-medium">Beleg</span>
       <button v-for="(x, i) in seiten" :key="`${x.pdf}${x.seite}`" type="button" class="btn btn-xs" :class="x === s ? 'btn-neutral' : 'font-normal'" @click="n = i">S. {{ x.seite }}</button>
-      <span class="truncate text-base-content/70">{{ s.datei }}</span>
+      <span class="min-w-0 truncate text-base-content/70">{{ s.datei }}</span>
+      <label class="ml-auto flex items-center gap-1">Belegnummer<input :value="s.funde[0].nr ?? ''" class="input input-xs w-32" placeholder="z. B. 4" @change="$emit('nummer', { id: s.pdf, beleg: s.funde[0].beleg || s.seite, nr: $event.target.value, fertig: (t) => { $event.target.value = t; } })" /></label>
     </div>
     <div v-if="pdf" ref="rahmen" class="relative max-h-[60vh] overflow-y-auto">
       <PdfSeite :pdf="pdf" :nr="s.seite" @bereit="zurStelle"><div v-for="(f, i) in s.funde.filter((x) => x.w > 0)" :key="i" class="fund pointer-events-none absolute rounded-sm" :style="lage(f)"></div></PdfSeite>

@@ -4,6 +4,8 @@ import { reactive, shallowReactive, shallowRef } from 'vue';
 import { artVon, bildeBelege, formel, schlageVor } from './regeln.js';
 import { bisher, personenVon, uebernimm } from './uebernahme.js';
 import { hole, legeAb, pruefsumme } from './speicher.js';
+import { blattVon, KUERZEL, kuerzelFuer, nummerText, parteiAusStempeln } from './nummern.js';
+import { akteVon, bekannteNummern, kuerzelVon, mitKuerzel, setzeBelegnummer, setzeKuerzel, zitat, zitiereNeu } from './zitat.js';
 import { neueId } from '../ui/formular.js';
 
 // Geöffnete PDFs nach Prüfsumme, damit ein Klick im Text die Belegseite zeigen kann
@@ -80,12 +82,21 @@ export async function lies(datei, daten, form) {
     dokumente.get(id)?.loadingTask.destroy();
     dokumente.set(id, r.pdf);
     z.pdfId = id;
-    if (!form.dossiers.some((d) => d.id === id)) form.dossiers.push({ id, datei });
+    const bekannt = form.dossiers.find((d) => d.id === id);
+    const gestempelt = parteiAusStempeln(r.seiten);
+    if (bekannt?.von) z.einreicher = bekannt.von;
+    else z.einreicher = form.eltern.find((e) => gestempelt && KUERZEL[e.bezeichnung] === gestempelt)?.id ?? z.einreicher;
+    if (!bekannt) form.dossiers.push({ id, datei, akte: '', kuerzel: '', von: '' });
+    const dossier = form.dossiers.find((d) => d.id === id);
+    dossier.von ||= z.einreicher;
+    dossier.kuerzel ||= gestempelt || kuerzelFuer(form, z.einreicher);
     await legeAb(id, blob).catch(() => { z.fehler = 'Das PDF konnte nicht im Browser gespeichert werden. Es steht nur bis zum Schliessen der Seite zur Verfügung und fehlt im Export.'; });
     if (eigener.signal.aborted) return;
     pdf.value = r.pdf;
     seiten.value = r.seiten;
-    z.belege = bildeBelege(r.seiten).map((b) => ({ ...b, vorschlaege: [] }));
+    // Nummern, die schon im Fall stehen, gehen der Erkennung vor
+    const nummern = bekannteNummern(form, id);
+    z.belege = bildeBelege(r.seiten, dossier.kuerzel).map((b) => ({ ...b, ...(nummern.has(b.seiten[0]) && { nr: nummern.get(b.seiten[0]), pruefeNr: false }), vorschlaege: [] }));
     aktualisiere(form);
     const erster = alle()[0];
     if (erster) waehle(erster);
@@ -102,6 +113,7 @@ export function verbinde(form, b) {
   const vor = z.belege[i - 1];
   vor.seiten.push(...b.seiten);
   z.belege.splice(i, 1);
+  gleicheAb(form);
   aktualisiere(form, vor);
 }
 
@@ -123,17 +135,50 @@ export function neuerVorschlag(form, beleg, ziel) {
   z.aktiv = v.id;
 }
 
-export const belegText = (b, v) => b.nr.trim() || `Belegdossier S. ${v.funde[0]?.seite ?? b.seiten[0]}`;
 // Lage als Anteil der Seite, damit sie ohne erneutes Einlesen passt; ohne markierten Betrag die erste Seite des Belegs
-export function fundstellenVon(b, v, { pdf: id, datei }, alleSeiten) {
+export function fundstellenVon(b, v, { pdf: id, datei, akte, belege = [b] }, alleSeiten) {
+  const zitatSeite = v.funde[0]?.seite ?? b.seiten[0];
+  const nr = b.nr.trim();
+  const blatt = blattVon(belege, b, zitatSeite);
   return (v.funde.length ? v.funde : [{ seite: b.seiten[0] }]).map((f) => {
     const s = alleSeiten.find((x) => x.nr === f.seite);
     const lage = f.w > 0 && s ? { x: f.x / s.breite, y: f.y / s.hoehe, w: f.w / s.breite, h: f.h / s.hoehe } : { x: 0, y: 0, w: 0, h: 0 };
-    return { pdf: id, datei, seite: f.seite, phase: v.phase, ...lage };
+    return { pdf: id, datei, seite: f.seite, phase: v.phase, ...lage, beleg: b.seiten[0], nr, zitatSeite, blatt, zitat: zitat({ akte, nr, seite: zitatSeite, blatt }) };
   });
 }
+// Zitate der übernommenen Beträge an die offene Belegliste angleichen
+function gleicheAb(form) {
+  zitiereNeu(form, z.pdfId, (s) => {
+    const b = z.belege.find((x) => x.seiten.includes(s.zitatSeite || s.seite));
+    if (b) Object.assign(s, { beleg: b.seiten[0], nr: b.nr, blatt: blattVon(z.belege, b, s.zitatSeite || s.seite) });
+  });
+}
+// Belegnummer ändern, in der Belegliste oder beim Posten. Folgeseiten, die sie übernommen haben, gehen mit.
+export function nummeriere(form, { id, beleg, nr }) {
+  const neu = nummerText(nr, kuerzelVon(form, id));
+  if (id !== z.pdfId) { setzeBelegnummer(form, id, beleg, neu); return neu; }
+  const i = z.belege.findIndex((x) => x.seiten.includes(beleg));
+  const alt = z.belege[i]?.nr;
+  for (let j = i; j >= 0 && j < z.belege.length && (j === i || (z.belege[j].geerbt && z.belege[j].nr === alt)); j += 1) Object.assign(z.belege[j], { nr: neu, pruefeNr: j !== i && z.belege[j].pruefeNr });
+  gleicheAb(form);
+  return neu;
+}
+export function aendereKuerzel(form, d, kuerzel) {
+  const alt = kuerzelVon(form, d.id);
+  setzeKuerzel(form, d, kuerzel);
+  if (d.id === z.pdfId) for (const b of z.belege) b.nr = mitKuerzel(b.nr, alt, kuerzelVon(form, d.id));
+}
+// Einreichende Partei gewechselt: Kürzel mitziehen, ausser es wurde von Hand gesetzt
+export function wechsleEinreicher(form, id) {
+  const d = form.dossiers.find((x) => x.id === z.pdfId);
+  z.einreicher = id;
+  if (!d) return;
+  if (d.kuerzel === kuerzelFuer(form, d.von)) aendereKuerzel(form, d, kuerzelFuer(form, id));
+  d.von = id;
+}
 export function bestaetige(form, b, v) {
-  uebernimm(form, { ...v, fundstellen: fundstellenVon(b, v, { pdf: z.pdfId, datei: z.datei }, seiten.value), beleg: belegText(b, v), text: v.weise === 'zusaetzlich' ? `${v.ziel.text} (${b.nr.trim() || artVon(b.art)?.text || 'weiterer Beleg'})` : '' });
+  const fundstellen = fundstellenVon(b, v, { pdf: z.pdfId, datei: z.datei, akte: akteVon(form, z.pdfId), belege: z.belege }, seiten.value);
+  uebernimm(form, { ...v, fundstellen, beleg: fundstellen[0].zitat, text: v.weise === 'zusaetzlich' ? `${v.ziel.text} (${b.nr.trim() || artVon(b.art)?.text || 'weiterer Beleg'})` : '' });
   v.status = 'uebernommen';
   const naechster = alle().find((x) => x.status === 'offen');
   if (naechster) waehle(naechster);

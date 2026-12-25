@@ -5,6 +5,7 @@ import PhasenFeld from './PhasenFeld.vue';
 import LoeschKnopf from './LoeschKnopf.vue';
 import { grundbetragStandard, neuePosition, neuerPosten, STATUS, STUFEN } from '../ui/formular.js';
 import { text } from '../rechnen/geld.js';
+import { nummeriere } from '../belege/zustand.js';
 import { sprung } from '../ui/sprung.js';
 
 const props = defineProps({
@@ -66,7 +67,7 @@ const HINWEIS = {
               <label class="block text-xs">Beleg<input v-model="x.beleg" class="input input-sm w-full" placeholder="z. B. KB 4" /></label>
               <label v-if="feld === 'einkommen'" class="flex items-center gap-2 text-sm"><input v-model="x.hypothetisch" type="checkbox" class="checkbox checkbox-sm" /> hypothetisches Einkommen</label>
               <label class="block text-xs sm:col-span-2">Würdigung (erscheint im Text)<textarea v-model="x.wuerdigung" rows="2" class="textarea textarea-sm w-full"></textarea></label>
-              <BelegAnsicht v-if="x.fundstellen.length" class="sm:col-span-2" :fundstellen="x.fundstellen" :phase="phaseId()" />
+              <BelegAnsicht v-if="x.fundstellen.length" class="sm:col-span-2" :fundstellen="x.fundstellen" :phase="phaseId()" @nummer="(n) => n.fertig(nummeriere(form, n))" />
             </div>
           </td>
         </tr>

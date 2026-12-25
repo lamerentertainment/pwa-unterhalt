@@ -1,6 +1,7 @@
 // Belegarten erkennen und Beträge vorschlagen. Reine Funktionen, ohne Browser.
 // Jeder Treffer ist nur ein Vorschlag: Er trägt seine Fundstelle, und ein Mensch bestätigt ihn.
 import { kasten } from './zeilen.js';
+import { KUERZEL, stempelJeSeite, zellen } from './nummern.js';
 
 // Vergleichsform: klein, ohne Umlautpunkte und Akzente
 export const norm = (s) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'");
@@ -140,22 +141,23 @@ export function personenIn(text, personen) {
   return (treffer.some((x) => x.voll) ? treffer.filter((x) => x.voll) : treffer).map((x) => x.id);
 }
 
-// --- Belege aus Seiten bilden. Zusammengelegt wird nur bei einer Seitenzahl ab 2 («Seite 2 von 3»);
-// alles andere bleibt getrennt und lässt sich von Hand verbinden.
-export function bildeBelege(seiten) {
+// --- Belege aus Seiten bilden. Zusammengelegt wird nur bei einer Seitenzahl ab 2 («Seite 2 von 3») oder gleichem
+// Stempel; alles andere bleibt getrennt und lässt sich von Hand verbinden.
+// kuerzel: wie die Belege dieses Dossiers zitiert werden, wenn der Stempel die Partei nicht nennt
+export function bildeBelege(seiten, kuerzel = KUERZEL.elternteil) {
+  const stempel = stempelJeSeite(seiten);
   const belege = [];
   for (const s of seiten) {
     const art = erkenneArt(s.zeilen);
     const kopf = norm(s.zeilen.slice(0, 5).map((z) => z.text).join(' '));
     const folge = /seite [2-9]\d*\b/.test(norm(s.zeilen.map((z) => z.text).join(' '))) && !/seite 1\b/.test(kopf);
     const vor = belege.at(-1);
-    if (vor && folge && (!art || art === vor.art)) vor.seiten.push(s.nr);
-    else belege.push({ id: `b${s.nr}`, art, seiten: [s.nr], nr: '' });
-  }
-  for (const b of belege) {
-    const erste = seiten.find((s) => s.nr === b.seiten[0]);
-    const m = /(?<![\w.@])(KB|BB|GB|[Aa]ct|[Bb]eilage|BEILAGE|[Bb]eleg|BELEG|[Bb]eil\.)[ .:]*(?:[Nn]r\.? ?)?(\d{1,3})(?![\w@]|\.\w)/.exec(erste.zeilen.slice(0, 4).concat(erste.zeilen.slice(-2)).map((z) => z.text).join('\n'));
-    if (m) b.nr = `${m[1].length <= 2 ? m[1].toUpperCase() : m[1]} ${m[2]}`;
+    const st = stempel.get(s.nr);
+    const nr = st ? `${st.kuerzel || kuerzel} ${st.zahl}` : '';
+    if (vor && (nr ? nr === vor.nr : folge) && (!art || art === vor.art)) vor.seiten.push(s.nr);
+    // Gestempelt wird meist nur die erste Seite: Eine unbekannte Seite ohne Stempel gehört wohl zum Beleg davor
+    else if (!nr && stempel.size > 1 && vor?.nr && (!art || art === vor.art)) belege.push({ id: `b${s.nr}`, art, seiten: [s.nr], nr: vor.nr, geerbt: true, pruefeNr: true });
+    else belege.push({ id: `b${s.nr}`, art, seiten: [s.nr], nr, geerbt: false, pruefeNr: Boolean(st?.unsicher) });
   }
   return belege;
 }
@@ -170,10 +172,6 @@ function fund(seite, zeile, b) {
   return { seite: seite.nr, ...kasten(zeile, b.von, b.bis), zeile: zeile.text.trim(), unsicher: scores.some((s) => s < 0.9) };
 }
 
-// Zellen einer Zeile (durch breite Lücken getrennt) mit ihrer Lage
-function zellen(zeile) {
-  return [...zeile.text.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ von: m.index, bis: m.index + m[0].length, text: m[0], ...kasten(zeile, m.index, m.index + m[0].length) }));
-}
 // Formulare setzen den Betrag unter die Bezeichnung: gesucht ist der Betrag in derselben Spalte
 function inSpalte(zeile, von, unten, kandidaten) {
   const alle = zellen(zeile);

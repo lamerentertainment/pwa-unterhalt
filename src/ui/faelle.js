@@ -11,6 +11,10 @@ const istObjekt = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const KARTEN = new Set(['betraege', 'sparquote', 'betreuungsbedingt', 'hoechstens', 'mankoGrund', 'obhut', 'anteilE1', 'einkuenfte', 'abzuege']);
 
 const istFundstelle = (x) => istObjekt(x) && typeof x.pdf === 'string' && typeof x.datei === 'string' && Number.isInteger(x.seite) && x.seite > 0 && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(x[k]));
+const mitZitat = (x) => ({
+  ...x, nr: typeof x.nr === 'string' ? x.nr : '', zitat: typeof x.zitat === 'string' ? x.zitat : '',
+  blatt: Number.isInteger(x.blatt) ? x.blatt : 0, beleg: Number.isInteger(x.beleg) ? x.beleg : 0, zitatSeite: Number.isInteger(x.zitatSeite) ? x.zitatSeite : 0,
+});
 
 // An eine Vorlage angleichen: fehlende Felder ergänzen, falsche Typen verwerfen. Listen separat.
 function angleichen(vorlage, wert) {
@@ -30,7 +34,7 @@ export function ergaenze(roh) {
   const leer = leeresFormular();
   const f = angleichen(leer, roh);
   const listen = (p) => {
-    const posten = (vorlage) => (x) => { const y = angleichen(vorlage(), x); y.fundstellen = y.fundstellen.filter(istFundstelle); return y; };
+    const posten = (vorlage) => (x) => { const y = angleichen(vorlage(), x); y.fundstellen = y.fundstellen.filter(istFundstelle).map(mitZitat); return y; };
     p.einkommen = p.einkommen.map(posten(neuerPosten));
     p.bedarf = p.bedarf.map(posten(neuePosition));
     return p;
@@ -44,7 +48,7 @@ export function ergaenze(roh) {
   }
   f.kinder = kinder;
   f.phasen = f.phasen.map((p) => angleichen(neuePhase(), p));
-  f.dossiers = f.dossiers.filter((d) => istObjekt(d) && typeof d.id === 'string' && typeof d.datei === 'string').map(({ id, datei }) => ({ id, datei }));
+  f.dossiers = f.dossiers.filter((d) => istObjekt(d) && typeof d.id === 'string' && typeof d.datei === 'string').map((d) => angleichen({ id: '', datei: '', akte: '', kuerzel: '', von: '' }, d));
   if (!f.phasen.length) f.phasen = [neuePhase()];
   f.anpassungen = f.anpassungen.map((a) => angleichen(neueAnpassung(), a));
   return f;
