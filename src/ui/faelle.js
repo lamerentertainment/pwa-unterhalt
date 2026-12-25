@@ -8,7 +8,7 @@ const SCHLUESSEL = 'unterhalt-faelle';
 const ENTWURF = 'unterhalt-entwurf';
 
 const istObjekt = (x) => x && typeof x === 'object' && !Array.isArray(x);
-const KARTEN = new Set(['betraege', 'sparquote', 'betreuungsbedingt', 'hoechstens', 'mankoGrund', 'obhut', 'anteilE1']);
+const KARTEN = new Set(['betraege', 'sparquote', 'betreuungsbedingt', 'hoechstens', 'mankoGrund', 'obhut', 'anteilE1', 'einkuenfte', 'abzuege']);
 
 // An eine Vorlage angleichen: fehlende Felder ergänzen, falsche Typen verwerfen. Listen separat.
 function angleichen(vorlage, wert) {

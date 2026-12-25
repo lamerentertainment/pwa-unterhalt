@@ -48,7 +48,7 @@ wenn dem Obhutsinhaber mehr bleibt als dem Pflichtigen (BGE 147 III 265 E. 8.1).
 
 ## Noch nicht abgedeckt
 
-- Steuern (Eingabe von Hand), nur der Anteil des Kindes wird berechnet (BGE 147 III 457 E. 4.2.3.5)
+- Steuern ausserhalb des Kantons Luzern sowie Vermögens- und Quellensteuer (Eingabe von Hand); zur Schätzung siehe `docs/steuern.md`
 - Kinder aus mehreren Beziehungen, Vorsorgeunterhalt, Abänderung, Anrechnung geleisteter Zahlungen
 - Geschwister unter verschiedener Obhut: wird gerechnet, aber mit Warnung
 - Luzerner Praxis: belegt sind bisher nur die Grundbeträge (LGVE 2009 I Nr. 42)

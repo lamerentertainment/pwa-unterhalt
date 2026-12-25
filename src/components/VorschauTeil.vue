@@ -5,7 +5,8 @@ import { lesbar } from '../ui/formular.js';
 import { F, zeitraum } from '../texte/sprache.js';
 import { kopiere } from '../ui/kopieren.js';
 
-const props = defineProps({ ergebnis: { type: Object, required: true }, namen: { type: Object, required: true } });
+const props = defineProps({ ergebnis: { type: Object, required: true }, namen: { type: Object, required: true }, steuernVeraltet: Boolean });
+defineEmits(['steuern']);
 const ansicht = ref('ergebnis');
 const nr = ref('1');
 const meldung = ref('');
@@ -28,6 +29,7 @@ async function kopieren() {
     <ul class="list-disc space-y-1 pl-5"><li v-for="(f, i) in ergebnis.fehler" :key="i"><b class="font-medium">{{ f.ort }}:</b> {{ f.text }}</li></ul>
   </div>
   <template v-else>
+    <div v-if="steuernVeraltet" role="status" class="mb-3 flex flex-wrap items-center gap-2 rounded-box bg-warning/20 p-2 text-sm">Die geschätzten Steuern passen nicht mehr zum Fall.<button type="button" class="btn btn-sm" @click="$emit('steuern')">Steuern nachführen</button></div>
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <div role="tablist" class="tabs tabs-box tabs-sm">
         <button v-for="a in [['ergebnis', 'Ergebnis'], ['erwaegungen', 'Erwägungen'], ['dispositiv', 'Dispositiv']]" :key="a[0]" type="button" role="tab" class="tab" :class="{ 'tab-active': ansicht === a[0] }" :aria-selected="ansicht === a[0]" @click="ansicht = a[0]">{{ a[1] }}</button>

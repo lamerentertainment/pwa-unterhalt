@@ -3,7 +3,7 @@
 Offline-PWA für gerichtliche Unterhaltsberechnungen (Kinder- und Ehegattenunterhalt): Belegdossier
 einlesen, Posten prüfen, rechnen, Erwägungen und Dispositiv erzeugen.
 
-**Stand: Etappe 4, Belegimport** (`docs/belege.md`).
+**Stand: Etappe 5, Steuerschätzung** (`docs/steuern.md`).
 
 ```sh
 npm install
@@ -11,6 +11,7 @@ npm run dev         # Entwicklung
 npm run build && npm run preview   # fertige App mit Offline-Speicher auf http://localhost:4180
 npm test            # Node ab Version 20; Rechenkern und Texte ohne Abhängigkeiten
 npm run beispiel    # schreibt ausgabe/beispiel.html
+npm run build && firebase deploy --only hosting:app   # https://pwa-unterhalt.web.app (Projekt pwa-pdf-einfuegen)
 ```
 
 - `src/einstellungen.js` Ansätze, Stichtage, Rundung
@@ -20,9 +21,10 @@ npm run beispiel    # schreibt ausgabe/beispiel.html
 - `src/ui/formular.js` Formular und Übersetzung in einen Fall; `src/ui/faelle.js` Speicherung im Browser, Export, Import
 - `src/components/`, `src/App.vue` Oberfläche (Vue)
 - `src/belege/` Belegimport: Texterkennung, Regeln, Übernahme
+- `src/steuern/` Steuerschätzung Kanton Luzern und Bund; `src/ui/steuern.js` Übernahme in den Bedarf
 - `public/sw.js` Offline-Speicher: nach dem ersten Laden kommt alles aus dem Browser; die CSP lässt keine fremden Server zu
 - `tests/faelle/` publizierte Entscheide als Testfälle
 - `docs/rechenregeln.md` Regeln mit Fundstellen, offene Praxisfragen
 
 Etappen: 1 Rechenkern · 2 Erwägungen und Dispositiv · 3 Oberfläche mit Handeingabe ·
-4 Belegdossier (OCR aus `pwa-pdf-einfuegen`) · 5 Steuerschätzung, Patchwork, Vorsorgeunterhalt, Abänderung.
+4 Belegdossier (OCR aus `pwa-pdf-einfuegen`) · 5 Steuerschätzung (erstellt), Patchwork, Vorsorgeunterhalt, Abänderung.

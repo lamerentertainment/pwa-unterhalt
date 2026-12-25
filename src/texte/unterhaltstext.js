@@ -50,6 +50,7 @@ export function erstelleUnterhaltstext(fall) {
     alleinige: phasen.some((p) => p.eingabe.kinder.some((k) => !k.volljaehrig && k.obhut !== ALT)),
     betreuungsunterhalt: minder.length > 0 && phasen.some((p) => p.eingabe.eltern.some((e) => e.einkommen < bedarfBis(e, VOLL))),
     mangel: phasen.some((p) => hinweis(p, 'mankofall')),
+    steueranteil: fall.phasen.some((p) => Object.values(p.kinder).some((k) => k.bedarf.some((x) => x.etappe === 'steuern' && x.betrag))),
   };
 
   // Aufeinanderfolgende Phasen mit gleichem Inhalt zusammenfassen

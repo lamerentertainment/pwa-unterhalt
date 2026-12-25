@@ -55,6 +55,8 @@ const neuerElternteil = (id, geschlecht) => ({
     neuePosition('Steuern', 'steuern'), neuePosition('Kommunikations- und Versicherungspauschale', 'pauschale'), neuePosition('Zusatzversicherung (VVG)', 'uebrige'),
   ],
   sparquote: {}, betreuungsbedingt: {}, hoechstens: {}, mankoGrund: {},
+  // gemeinde: '' = nicht schätzen, 'hand' = Einheiten von Hand; Einkünfte und Abzüge pro Jahr
+  steuer: { gemeinde: '', konfession: 'andere', einheiten: '', familientarif: 'auto', einkuenfte: {}, abzuege: {} },
 });
 
 export function neuesKind(kinder = []) {
@@ -93,7 +95,7 @@ export function wertAm(karte, phasen, i) {
 
 function* karten(f) {
   for (const p of [...f.eltern, ...f.kinder]) for (const x of [...p.einkommen, ...p.bedarf]) yield x.betraege;
-  for (const e of f.eltern) yield* [e.sparquote, e.betreuungsbedingt, e.hoechstens, e.mankoGrund];
+  for (const e of f.eltern) yield* [e.sparquote, e.betreuungsbedingt, e.hoechstens, e.mankoGrund, e.steuer.einkuenfte, e.steuer.abzuege];
   for (const k of f.kinder) yield* [k.obhut, k.anteilE1];
 }
 

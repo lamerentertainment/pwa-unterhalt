@@ -3,12 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import FallTeil from './components/FallTeil.vue';
 import PersonTeil from './components/PersonTeil.vue';
 import ErmessenTeil from './components/ErmessenTeil.vue';
+import SteuernTeil from './components/SteuernTeil.vue';
 import BelegeTeil from './components/BelegeTeil.vue';
 import SeitenAnsicht from './components/SeitenAnsicht.vue';
 import VorschauTeil from './components/VorschauTeil.vue';
 import LoeschKnopf from './components/LoeschKnopf.vue';
 import { leeresFormular, lesbar, namenVon, zuFall } from './ui/formular.js';
 import { dateiname, ergaenze, exportInhalt, istLeer, ladeEntwurf, ladeFaelle, leseImport, loescheFall, sichereEntwurf, speichereFall } from './ui/faelle.js';
+import { istUebernommen, schaetze, uebernimmSteuern, weichtAb } from './ui/steuern.js';
 import { beispiel, musterfall } from './ui/beispiel.js';
 import { leere, lies, z as belege } from './belege/zustand.js';
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
@@ -29,6 +31,7 @@ const teile = computed(() => [
   { id: 'fall', text: 'Fall' },
   { id: 'belege', text: 'Belege' },
   ...[...form.value.eltern, ...form.value.kinder].map((p) => ({ id: p.id, text: namen.value[p.id] })),
+  { id: 'steuern', text: 'Steuern' },
   { id: 'ermessen', text: 'Ermessen und Dispositiv' },
 ]);
 const person = computed(() => [...form.value.eltern, ...form.value.kinder].find((p) => p.id === teil.value));
@@ -38,11 +41,15 @@ const ergebnis = computed(() => {
   const { fall, fehler } = zuFall(form.value);
   if (fehler.length) return { fehler };
   try {
-    return { fehler: [], text: erstelleUnterhaltstext(fall) };
+    return { fehler: [], fall, text: erstelleUnterhaltstext(fall) };
   } catch (e) {
     return { fehler: [{ ort: 'Berechnung', text: lesbar(e.message, namen.value) }] };
   }
 });
+
+const steuern = computed(() => (ergebnis.value.fall ? schaetze(form.value, ergebnis.value.fall) : null));
+const steuernAbweichend = computed(() => Boolean(steuern.value?.schaetzung && weichtAb(form.value, ergebnis.value.fall, steuern.value)));
+const uebernehmeSteuern = () => uebernimmSteuern(form.value, ergebnis.value.fall, steuern.value);
 
 const stand = computed(() => JSON.stringify(form.value));
 const gespeichert = computed(() => faelle.value.some((f) => f.id === fallId.value && JSON.stringify(f.formular) === stand.value));
@@ -162,12 +169,13 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
         </nav>
         <FallTeil v-if="teil === 'fall'" :form="form" />
         <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="musterdossier" />
+        <SteuernTeil v-else-if="teil === 'steuern'" :form="form" :steuern="steuern" :abweichend="steuernAbweichend" :bereit="Boolean(ergebnis.fall)" @uebernehmen="uebernehmeSteuern" />
         <ErmessenTeil v-else-if="teil === 'ermessen'" :form="form" />
         <PersonTeil v-else-if="person" :key="person.id" :form="form" :person="person" />
       </div>
       <div class="rounded-box border border-base-300 bg-base-100 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         <SeitenAnsicht v-if="teil === 'belege'" />
-        <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" />
+        <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" :steuern-veraltet="steuernAbweichend && istUebernommen(form)" @steuern="uebernehmeSteuern" />
       </div>
     </main>
   </div>
