@@ -56,3 +56,19 @@ export function beispiel() {
   ];
   return f;
 }
+
+// Leerer Fall zum Musterdossier (public/beispiel/musterdossier.pdf); alle Angaben erfunden
+export function musterfall() {
+  const f = leeresFormular();
+  f.name = 'Musterfall mit Belegdossier';
+  f.phasen = [neuePhase('2026-01-01', '')];
+  f.eltern[0].belegname = 'Martin Muster';
+  f.eltern[1].belegname = 'Sandra Muster';
+  f.kinder = [];
+  for (const [name, geschlecht, geboren] of [['Lena', 'w', '2016-03-14'], ['Nino', 'm', '2022-09-02']]) {
+    const k = neuesKind(f.kinder);
+    Object.assign(k, { name, geschlecht, geboren, belegname: `${name} Muster`, obhut: { [f.phasen[0].id]: 'e2' } });
+    f.kinder.push(k);
+  }
+  return f;
+}

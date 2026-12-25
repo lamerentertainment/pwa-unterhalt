@@ -6,3 +6,5 @@ dist/
 # Echte Falldossiers nie ins Repo
 quellen/
 ausgabe/
+public/vendor/
+.modelle/

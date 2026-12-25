@@ -47,7 +47,7 @@ export const neuePhase = (ab = '', grund = '') => ({ id: neueId('f'), ab, grund 
 export const neueAnpassung = (phase = '') => ({ id: neueId('a'), phase, art: 'ueberschussanteil', kind: '', betrag: '', grund: '' });
 
 const neuerElternteil = (id, geschlecht) => ({
-  id, bezeichnung: 'elternteil', geschlecht, partnerschaft: false, vermoegen: '', wuerdigungEinkommen: '', wuerdigungBedarf: '',
+  id, bezeichnung: 'elternteil', belegname: '', geschlecht, partnerschaft: false, vermoegen: '', wuerdigungEinkommen: '', wuerdigungBedarf: '',
   einkommen: [neuerPosten('Nettolohn inkl. Anteil 13. Monatslohn')],
   bedarf: [
     neuePosition('Grundbetrag', 'be', 'grundbetrag'), neuePosition('Wohnkosten', 'be', 'wohnkosten'), neuePosition('Krankenkasse (KVG)'),
@@ -60,7 +60,7 @@ const neuerElternteil = (id, geschlecht) => ({
 export function neuesKind(kinder = []) {
   const nr = Math.max(0, ...kinder.map((k) => Number(k.id.slice(1)) || 0)) + 1;
   return {
-    id: `k${nr}`, name: '', geschlecht: 'w', geboren: '', einschulung: '', sekundarstufe: '', vermoegen: '', wuerdigungEinkommen: '', wuerdigungBedarf: '',
+    id: `k${nr}`, name: '', belegname: '', geschlecht: 'w', geboren: '', einschulung: '', sekundarstufe: '', vermoegen: '', wuerdigungEinkommen: '', wuerdigungBedarf: '',
     einkommen: [neuerPosten('Familienzulagen')],
     bedarf: [
       neuePosition('Grundbetrag', 'be', 'grundbetrag'), neuePosition('Wohnkostenanteil', 'be', 'wohnanteil'), neuePosition('Krankenkasse (KVG)'), neuePosition('Fremdbetreuung'),

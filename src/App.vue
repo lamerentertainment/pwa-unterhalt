@@ -3,11 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import FallTeil from './components/FallTeil.vue';
 import PersonTeil from './components/PersonTeil.vue';
 import ErmessenTeil from './components/ErmessenTeil.vue';
+import BelegeTeil from './components/BelegeTeil.vue';
+import SeitenAnsicht from './components/SeitenAnsicht.vue';
 import VorschauTeil from './components/VorschauTeil.vue';
 import LoeschKnopf from './components/LoeschKnopf.vue';
 import { leeresFormular, lesbar, namenVon, zuFall } from './ui/formular.js';
 import { dateiname, ergaenze, exportInhalt, istLeer, ladeEntwurf, ladeFaelle, leseImport, loescheFall, sichereEntwurf, speichereFall } from './ui/faelle.js';
-import { beispiel } from './ui/beispiel.js';
+import { beispiel, musterfall } from './ui/beispiel.js';
+import { leere, lies, z as belege } from './belege/zustand.js';
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
 import { aktiviereNeueFassung, neueFassung, offlineStatus, starteOffline } from './ui/offline.js';
 
@@ -24,6 +27,7 @@ const menue = ref(null);
 const namen = computed(() => namenVon(form.value));
 const teile = computed(() => [
   { id: 'fall', text: 'Fall' },
+  { id: 'belege', text: 'Belege' },
   ...[...form.value.eltern, ...form.value.kinder].map((p) => ({ id: p.id, text: namen.value[p.id] })),
   { id: 'ermessen', text: 'Ermessen und Dispositiv' },
 ]);
@@ -82,7 +86,17 @@ function wechsle(formular, id = null) {
   basis = stand.value;
   fallId.value = id;
   teil.value = 'fall';
+  leere();
   zu();
+}
+async function musterdossier() {
+  if (istLeer(form.value)) {
+    wechsle(musterfall());
+    teil.value = 'belege';
+  }
+  belege.einreicher = 'e2';
+  const r = await fetch('/beispiel/musterdossier.pdf');
+  await lies('Musterdossier', await r.arrayBuffer(), form.value);
 }
 function entferne(id) {
   loescheFall(id);
@@ -147,11 +161,13 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
           <button v-for="t in teile" :key="t.id" type="button" class="btn btn-sm" :class="teil === t.id ? 'btn-neutral' : 'btn-ghost font-normal'" :aria-current="teil === t.id ? 'page' : undefined" @click="teil = t.id">{{ t.text }}</button>
         </nav>
         <FallTeil v-if="teil === 'fall'" :form="form" />
+        <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="musterdossier" />
         <ErmessenTeil v-else-if="teil === 'ermessen'" :form="form" />
         <PersonTeil v-else-if="person" :key="person.id" :form="form" :person="person" />
       </div>
       <div class="rounded-box border border-base-300 bg-base-100 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
-        <VorschauTeil :ergebnis="ergebnis" :namen="namen" />
+        <SeitenAnsicht v-if="teil === 'belege'" />
+        <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" />
       </div>
     </main>
   </div>

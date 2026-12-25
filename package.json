@@ -1,16 +1,21 @@
 {
   "name": "pwa-unterhalt",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "predev": "npm run -s vendor",
     "dev": "vite",
+    "prebuild": "npm run -s vendor",
     "build": "vite build",
     "preview": "vite preview --port 4180 --strictPort",
     "test": "node --test tests/*.test.mjs",
     "beispiel": "node scripts/beispiel.mjs"
   },
   "dependencies": {
+    "onnxruntime-web": "1.27.0",
+    "pdfjs-dist": "6.2.108",
     "vue": "^3.5.41"
   },
   "devDependencies": {

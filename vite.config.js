@@ -1,11 +1,11 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 // Die App spricht mit keinem Server ausser ihrer eigenen Herkunft; der Browser setzt das durch.
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 function offline() {
   let ziel;
@@ -15,6 +15,8 @@ function offline() {
     configResolved(c) { ziel = resolve(c.root, c.build.outDir); },
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
     closeBundle() {
+      // Vite legt die ONNX-Laufzeit ein zweites Mal ab; der Worker lädt immer die aus /vendor
+      for (const n of readdirSync(join(ziel, 'assets'))) if (/^ort-wasm.*\.wasm$/.test(n)) rmSync(join(ziel, 'assets', n));
       const dateien = readdirSync(ziel, { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile() && d.name !== 'sw.js')
         .map((d) => relative(ziel, join(d.parentPath, d.name)).split(sep).join('/')).sort();
@@ -31,4 +33,10 @@ function offline() {
   };
 }
 
-export default defineConfig({ plugins: [vue(), offline()], build: { target: 'esnext' } });
+// Für die Texterkennung mit mehreren Threads; der Server der fertigen App muss dieselben Header senden
+const headers = { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' };
+
+export default defineConfig({
+  plugins: [vue(), offline()], build: { target: 'esnext', chunkSizeWarningLimit: 1000 }, worker: { format: 'es' },
+  optimizeDeps: { exclude: ['onnxruntime-web'] }, server: { headers }, preview: { headers },
+});

@@ -3,7 +3,7 @@
 Offline-PWA für gerichtliche Unterhaltsberechnungen (Kinder- und Ehegattenunterhalt): Belegdossier
 einlesen, Posten prüfen, rechnen, Erwägungen und Dispositiv erzeugen.
 
-**Stand: Etappe 3, Oberfläche mit Handeingabe.** Noch kein Belegimport.
+**Stand: Etappe 4, Belegimport** (`docs/belege.md`).
 
 ```sh
 npm install
@@ -19,6 +19,7 @@ npm run beispiel    # schreibt ausgabe/beispiel.html
 - `src/texte/` Erwägungen und Dispositiv, Ausgabe als Text und HTML (`docs/texte.md`)
 - `src/ui/formular.js` Formular und Übersetzung in einen Fall; `src/ui/faelle.js` Speicherung im Browser, Export, Import
 - `src/components/`, `src/App.vue` Oberfläche (Vue)
+- `src/belege/` Belegimport: Texterkennung, Regeln, Übernahme
 - `public/sw.js` Offline-Speicher: nach dem ersten Laden kommt alles aus dem Browser; die CSP lässt keine fremden Server zu
 - `tests/faelle/` publizierte Entscheide als Testfälle
 - `docs/rechenregeln.md` Regeln mit Fundstellen, offene Praxisfragen

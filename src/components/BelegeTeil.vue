@@ -1,0 +1,100 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue';
+import { ARTEN, ZIELE } from '../belege/regeln.js';
+import { aktualisiere, alle, bestaetige, leere, lies, neuerVorschlag, seiten, verbinde, vorhanden, waehle, z } from '../belege/zustand.js';
+import { betrag, namenVon } from '../ui/formular.js';
+
+const props = defineProps({ form: { type: Object, required: true } });
+const emit = defineEmits(['muster']);
+const namen = computed(() => namenVon(props.form));
+const personen = computed(() => [...props.form.eltern, ...props.form.kinder]);
+const datei = ref(null);
+const ueber = ref(false);
+const ziele = Object.values(ZIELE);
+const fehlerSeiten = computed(() => seiten.value.filter((s) => s.fehler).map((s) => s.nr));
+const offen = computed(() => alle().filter((v) => v.status === 'offen').length);
+
+onMounted(() => aktualisiere(props.form));
+watch(() => [z.einreicher, ...personen.value.map((p) => `${p.name ?? ''}|${p.belegname}`)].join('§'), () => aktualisiere(props.form));
+
+async function nimm(f) {
+  if (!f) return;
+  if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { z.fehler = 'Bitte eine PDF-Datei wählen.'; return; }
+  await lies(f.name, await f.arrayBuffer(), props.form);
+}
+const gewaehlt = (e) => { const f = e.target.files[0]; e.target.value = ''; nimm(f); };
+const fallen = (e) => { ueber.value = false; nimm(e.dataTransfer.files[0]); };
+const aendere = (v) => { v.bearbeitet = true; };
+function problem(v) {
+  if (!v.person) return 'Person wählen';
+  const istKind = v.person.startsWith('k');
+  if ((v.ziel.rolle === 'kind' && !istKind) || (v.ziel.rolle === 'eltern' && istKind)) return 'Posten passt nicht zur Person';
+  try { return betrag(v.betrag) ? '' : 'Betrag fehlt'; } catch { return 'Betrag ungültig'; }
+}
+</script>
+<template>
+  <section class="space-y-3">
+    <h2 class="font-semibold">Belegdossier einlesen</h2>
+    <p class="text-xs text-base-content/70">Das PDF bleibt auf diesem Gerät und wird nicht gespeichert. Nach dem Schliessen der Seite muss es neu eingelesen werden; übernommene Beträge bleiben erhalten.</p>
+    <div class="grid gap-2 sm:grid-cols-2">
+      <label v-for="p in personen" :key="p.id" class="block text-xs">Name in den Belegen: {{ namen[p.id] }}<input v-model.lazy="p.belegname" class="input input-sm w-full" placeholder="Vorname Nachname" /></label>
+      <label class="block text-xs">Eingereicht von<select v-model="z.einreicher" class="select select-sm w-full"><option v-for="e in form.eltern" :key="e.id" :value="e.id">{{ namen[e.id] }}</option></select></label>
+    </div>
+    <p class="text-xs text-base-content/70">Die Namen dienen nur der Zuordnung und erscheinen nicht im Text. Sie werden mit dem Fall gespeichert und exportiert.</p>
+    <div class="rounded-box border-2 border-dashed p-4 text-center text-sm" :class="ueber ? 'border-primary bg-base-200' : 'border-base-300'" @dragover.prevent="ueber = true" @dragleave="ueber = false" @drop.prevent="fallen">
+      <template v-if="z.laeuft">
+        <p role="status">{{ z.status || 'Wird geöffnet' }}</p>
+        <progress class="progress my-2 w-full" :value="z.anteil" max="1"></progress>
+        <button type="button" class="btn btn-sm" @click="leere">Abbrechen</button>
+      </template>
+      <template v-else>
+        <p v-if="z.datei && seiten.length" class="mb-2">{{ z.datei }}: {{ seiten.length }} Seiten, {{ z.belege.length }} Belege</p>
+        <button type="button" class="btn btn-primary btn-sm" @click="datei.click()">{{ seiten.length ? 'Anderes PDF wählen' : 'PDF wählen' }}</button>
+        <button v-if="!seiten.length" type="button" class="btn btn-ghost btn-sm" @click="emit('muster')">Musterdossier laden</button>
+        <p v-if="!seiten.length" class="mt-1 text-xs text-base-content/70">oder die Datei hierher ziehen</p>
+      </template>
+      <input ref="datei" type="file" accept="application/pdf,.pdf" class="hidden" aria-label="PDF wählen" @change="gewaehlt" />
+    </div>
+    <p v-if="z.fehler" role="alert" class="text-sm text-error">{{ z.fehler }}</p>
+    <p v-if="fehlerSeiten.length" role="alert" class="text-sm text-error">Texterkennung fehlgeschlagen auf Seite {{ fehlerSeiten.join(', ') }}.</p>
+  </section>
+
+  <section v-if="z.belege.length" class="mt-6 space-y-3">
+    <h2 class="font-semibold">Vorschläge <span class="font-normal text-base-content/70">({{ offen }} offen)</span></h2>
+    <div v-for="(b, n) in z.belege" :key="b.id" class="rounded-box border border-base-300 p-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn btn-ghost btn-xs" @click="z.seite = b.seiten[0]">S. {{ b.seiten.length > 1 ? `${b.seiten[0]}–${b.seiten.at(-1)}` : b.seiten[0] }}</button>
+        <select v-model="b.art" class="select select-sm w-56" :aria-label="`Art des Belegs auf Seite ${b.seiten[0]}`" @change="aktualisiere(form, b)">
+          <option :value="null">nicht erkannt</option><option v-for="a in ARTEN" :key="a.id" :value="a.id">{{ a.text }}</option>
+        </select>
+        <input v-model="b.nr" class="input input-sm w-28" placeholder="Beleg-Nr." :aria-label="`Belegnummer Seite ${b.seiten[0]}`" />
+        <button v-if="n && !b.vorschlaege.some((v) => v.status === 'uebernommen')" type="button" class="btn btn-ghost btn-xs ml-auto" title="Diese Seiten gehören zum vorherigen Beleg" @click="verbinde(form, b)">Mit vorherigem verbinden</button>
+        <button type="button" class="btn btn-ghost btn-xs" @click="neuerVorschlag(form, b, ZIELE.wohnen)">+ Betrag</button>
+      </div>
+      <p v-if="!b.vorschlaege.length" class="mt-1 text-xs text-base-content/70">Kein Betrag vorgeschlagen.</p>
+      <div v-for="v in b.vorschlaege" :key="v.id" class="mt-2 rounded border-l-4 p-2" :class="[z.aktiv === v.id ? 'border-primary bg-base-200' : 'border-base-300', v.status !== 'offen' && 'opacity-70']" @click="waehle(v)" @focusin="z.aktiv !== v.id && waehle(v)">
+        <div v-if="v.status !== 'offen'" class="flex items-center gap-2 text-sm">
+          <span>{{ v.status === 'uebernommen' ? '✓ Übernommen' : 'Verworfen' }}: {{ v.ziel.text }}, {{ namen[v.person] ?? '–' }}, {{ v.betrag }}</span>
+          <button v-if="v.status === 'verworfen'" type="button" class="btn btn-ghost btn-xs" @click.stop="v.status = 'offen'">Zurückholen</button>
+        </div>
+        <template v-else>
+          <div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_8rem]">
+            <label class="block text-xs">Person<select v-model="v.person" class="select select-sm w-full" @change="aendere(v)"><option value="">– wählen –</option><option v-for="p in personen" :key="p.id" :value="p.id">{{ namen[p.id] }}</option></select></label>
+            <label class="block text-xs">Posten<select v-model="v.ziel" class="select select-sm w-full" @change="aendere(v)"><option v-for="t in ziele" :key="t.text" :value="t">{{ t.text }}</option></select></label>
+            <label class="block text-xs">Betrag<input v-model.lazy.trim="v.betrag" class="input input-sm w-full text-right tabular-nums" inputmode="decimal" @change="aendere(v)" /></label>
+            <label v-if="form.phasen.length > 1" class="block text-xs">Gilt ab<select v-model="v.phase" class="select select-sm w-full" @change="aendere(v)"><option v-for="(p, i) in form.phasen" :key="p.id" :value="p.id">Phase {{ i + 1 }}</option></select></label>
+            <label v-if="vorhanden(form, v)" class="block text-xs">Bereits erfasst: {{ vorhanden(form, v) }}<select v-model="v.weise" class="select select-sm w-full" @change="aendere(v)"><option value="ersetzen">ersetzen</option><option value="zusaetzlich">zusätzlicher Posten</option></select></label>
+          </div>
+          <p v-if="v.funde[0]" class="mt-1 truncate text-xs text-base-content/70" :title="v.funde.map((f) => f.zeile).join(' / ')">«{{ v.funde.map((f) => f.zeile).join(' / ') }}»</p>
+          <ul v-if="v.hinweise.length" class="mt-1 text-xs"><li v-for="h in v.hinweise" :key="h">{{ h }}</li></ul>
+          <div class="mt-2 flex items-center gap-2">
+            <button type="button" class="btn btn-primary btn-xs" :disabled="Boolean(problem(v))" @click.stop="bestaetige(form, b, v)">Übernehmen</button>
+            <button type="button" class="btn btn-ghost btn-xs" @click.stop="v.status = 'verworfen'">Verwerfen</button>
+            <span v-if="problem(v)" class="text-xs text-error">{{ problem(v) }}</span>
+            <span v-else-if="v.pruefen" class="badge badge-warning badge-sm">genau prüfen</span>
+          </div>
+        </template>
+      </div>
+    </div>
+  </section>
+</template>
