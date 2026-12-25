@@ -3,10 +3,13 @@
 Offline-PWA für gerichtliche Unterhaltsberechnungen (Kinder- und Ehegattenunterhalt): Belegdossier
 einlesen, Posten prüfen, rechnen, Erwägungen und Dispositiv erzeugen.
 
-**Stand: Etappe 2, Rechenkern und Texte.** Noch keine Oberfläche, kein Belegimport.
+**Stand: Etappe 3, Oberfläche mit Handeingabe.** Noch kein Belegimport.
 
 ```sh
-npm test            # Node ab Version 20, keine Abhängigkeiten
+npm install
+npm run dev         # Entwicklung
+npm run build && npm run preview   # fertige App mit Offline-Speicher auf http://localhost:4180
+npm test            # Node ab Version 20; Rechenkern und Texte ohne Abhängigkeiten
 npm run beispiel    # schreibt ausgabe/beispiel.html
 ```
 
@@ -14,6 +17,9 @@ npm run beispiel    # schreibt ausgabe/beispiel.html
 - `src/rechnen/` reine Funktionen: `unterhalt.js` (eine Phase), `bedarf.js`, `phasen.js`, `geld.js`
 - `src/fall.js` Aufbau eines Falls mit allen Phasen
 - `src/texte/` Erwägungen und Dispositiv, Ausgabe als Text und HTML (`docs/texte.md`)
+- `src/ui/formular.js` Formular und Übersetzung in einen Fall; `src/ui/faelle.js` Speicherung im Browser, Export, Import
+- `src/components/`, `src/App.vue` Oberfläche (Vue)
+- `public/sw.js` Offline-Speicher: nach dem ersten Laden kommt alles aus dem Browser; die CSP lässt keine fremden Server zu
 - `tests/faelle/` publizierte Entscheide als Testfälle
 - `docs/rechenregeln.md` Regeln mit Fundstellen, offene Praxisfragen
 

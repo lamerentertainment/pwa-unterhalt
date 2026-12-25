@@ -1,0 +1,12 @@
+{
+  "name": "Unterhalt berechnen",
+  "short_name": "Unterhalt",
+  "description": "Unterhaltsberechnung mit Erwägungen und Dispositiv, vollständig lokal im Browser.",
+  "lang": "de-CH",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#334155",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
