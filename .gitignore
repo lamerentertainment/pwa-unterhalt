@@ -5,3 +5,4 @@ dist/
 .firebase/
 # Echte Falldossiers nie ins Repo
 quellen/
+ausgabe/

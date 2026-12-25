@@ -29,7 +29,7 @@ wenn dem Obhutsinhaber mehr bleibt als dem Pflichtigen (BGE 147 III 265 E. 8.1).
 | BGE 147 III 265 E. 8.3 | Leistungsgrenze der Pflichtigen, Ermessen |
 | KGer SG FS.2024.26-EZE2 | alternierende Obhut 40/60, danach alleinige Obhut |
 
-- Aargau und BGE: Der Bedarf ist als Summe je Person eingesetzt, nicht Posten für Posten.
+- Aargau ist Posten für Posten nachgebildet. Die Zuteilung der Posten zu den beiden Stufen des Existenzminimums stammt von uns. Beim BGE und bei St. Gallen sind Summen eingesetzt.
 - Ermessensentscheide der Gerichte sind als Anpassung eingegeben, nicht vom Programm hergeleitet.
 - St. Gallen: Die Tabellen gehen nicht überall auf den Franken auf (Phase 2: 1'776 statt 1'774, Phase 5: 2'944 statt 2'943). Die gerundeten Beiträge stimmen überein.
 - BGE 149 III 441, BGE 152 III 81, Mangelfall, Betreuungs- und Volljährigenunterhalt sind nur mit konstruierten Zahlen geprüft.
@@ -44,6 +44,7 @@ wenn dem Obhutsinhaber mehr bleibt als dem Pflichtigen (BGE 147 III 265 E. 8.1).
 6. Betreuungsunterhalt gleichmässig auf die betreuten Kinder verteilt.
 7. Volljährigenunterhalt im Verhältnis der Mittel, die den Eltern nach den übrigen Beiträgen bleiben.
 8. Rundung: Überschussanteile auf 5 Rappen, Beiträge auf 5 Franken (wie AG).
+9. Familienzulagen gelten als beim Empfänger des Beitrags bezogen; sonst sind sie zusätzlich geschuldet (Art. 285a Abs. 1 ZGB).
 
 ## Noch nicht abgedeckt
 

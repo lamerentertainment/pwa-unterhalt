@@ -91,7 +91,7 @@ function deckung(e, minderjaehrige) {
       teil,
       eltern: proId(e.eltern, (p) => bedarfBis(p, stufe, teil)),
       kinder: proId(minderjaehrige, (k) => netto(k, stufe, teil)),
-      fehlbetrag: { bar: proId(minderjaehrige, () => 0), betreuung: 0, ehegatte: 0 },
+      fehlbetrag: { bar: proId(minderjaehrige, () => 0), betreuung: 0, betreuungVon: proId(e.eltern, () => 0), ehegatte: 0 },
     };
   }
 
@@ -108,6 +108,7 @@ function deckung(e, minderjaehrige) {
   const fehlbetrag = {
     bar: Object.fromEntries(minderjaehrige.map((k, i) => [k.id, noetig[i] - kinder[i]])),
     betreuung: 0,
+    betreuungVon: proId(e.eltern, () => 0),
     ehegatte: 0,
   };
   for (const p of e.eltern) {
@@ -118,6 +119,7 @@ function deckung(e, minderjaehrige) {
     const buGedeckt = nimm(bu);
     const eheGedeckt = nimm(ehe);
     fehlbetrag.betreuung += bu - buGedeckt;
+    fehlbetrag.betreuungVon[p.id] = bu - buGedeckt;
     fehlbetrag.ehegatte += ehe - eheGedeckt;
     eltern[p.id] = p.einkommen + buGedeckt + eheGedeckt;
   }
@@ -246,9 +248,16 @@ export function berechnePhase(e) {
     return {
       id: k.id, von, an: anderer(von).id, nettobedarf: d.kinder[k.id], rechnerischerUeberschussanteil: rechnerisch[k.id],
       ueberschussanteil: anteil[k.id], anspruch, quote, traegt, direkt, gerechnet, barunterhalt: betrag,
-      betreuungsunterhalt: 0, fehlbetrag: d.fehlbetrag.bar[k.id],
+      betreuungsunterhalt: 0, fehlbetrag: d.fehlbetrag.bar[k.id], fehlbetragBetreuung: 0,
     };
   });
+
+  if (e.anpassungen?.some((a) => a.art === 'barunterhalt')) {
+    for (const p of e.eltern) {
+      const zuViel = summe(kinder, (k) => k.traegt[p.id]) - kapazitaet[p.id];
+      if (zuViel > 0) hinweis('anpassung_ungedeckt', `Nach der Anpassung müsste ${p.id} Fr. ${text(zuViel)} mehr tragen, als über dem eigenen Existenzminimum bleibt. Der gebührende Unterhalt ist insoweit nicht gesichert.`);
+    }
+  }
 
   // --- Betreuungsunterhalt und (nach)ehelicher Unterhalt
   const rest = proId(e.eltern, (p) => kapazitaet[p.id] - summe(kinder, (k) => k.traegt[p.id]));
@@ -256,9 +265,10 @@ export function berechnePhase(e) {
   for (const p of e.eltern) {
     const o = anderer(p.id);
     const bu = Math.min(betreuung[p.id], plus(rest[o.id]));
+    // Gleichmässig auf die Kinder, die p betreut
+    const betreut = kinder.filter((_, i) => [p.id, ALTERNIEREND].includes(minderjaehrige[i].obhut));
+    verteile(d.fehlbetrag.betreuungVon[p.id], betreut.map(() => 1)).forEach((x, i) => { betreut[i].fehlbetragBetreuung += x; });
     if (bu > 0) {
-      // Gleichmässig auf die Kinder, die p betreut
-      const betreut = kinder.filter((_, i) => [p.id, ALTERNIEREND].includes(minderjaehrige[i].obhut));
       if (!betreut.length) throw new Error(`${p.id}: betreuungsbedingtes Manko ohne betreutes Kind`);
       verteile(bu, betreut.map(() => 1)).forEach((x, i) => {
         if (betreut[i].an !== p.id && betreut[i].barunterhalt > 0) hinweis('gegenlaeufig', `${betreut[i].id}: Bar- und Betreuungsunterhalt laufen in entgegengesetzter Richtung.`);
