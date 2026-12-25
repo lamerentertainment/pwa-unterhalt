@@ -1,5 +1,6 @@
 // Erwägungen und Dispositiv zum Unterhalt aus einem Fall (Aufbau: src/fall.js).
 // Ergebnis: { phasen, erwaegungen: [Abschnitt], dispositiv: [[Block]], offen: [String], warnungen: [{ phase, art, text }] }
+// Absätze und Zeilen tragen ihre `quelle`, siehe ausgabe.js. `quellen`: dieselben Schlüssel für die Ergebnisübersicht.
 // Was das Gericht selbst würdigen muss, erscheint als [Platzhalter] und steht in `offen`.
 import { berechneFall } from '../fall.js';
 import { bedarfBis, VOLL } from '../rechnen/bedarf.js';
@@ -36,7 +37,21 @@ export function erstelleUnterhaltstext(fall) {
   const voll = kinderIds.filter((id) => phasen.some((p) => p.ergebnis.volljaehrige.some((k) => k.id === id)));
   const zeile = (t, f, art) => ({ text: t, werte: phasen.map(f), ...(art && { art }) });
   const hatWert = (z) => z.werte.some((x) => x != null && x !== 0);
-  const tabelle = (zeilen, titel) => ({ tabelle: { ...(titel && { titel }), spalten: kopf, zeilen } });
+  const tabelle = (zeilen, titel, quelle) => ({ tabelle: { ...(titel && { titel }), spalten: kopf, zeilen }, ...(quelle && { quelle }) });
+
+  // --- Quellen: welche Eingaben stehen hinter einer Stelle?
+  const mit = (quelle, z) => ({ ...z, quelle });
+  const nrVon = (l) => (l?.length ? l[0].nr - 1 : undefined);
+  const satz = (text, quelle, l, mehr) => ({ text, quelle: [...new Set(quelle)], phase: nrVon(l), ...mehr });
+  const postenVon = (id, feld, passt = () => true) => {
+    const ids = phasen.flatMap((p) => (p.phase.eltern[id] ?? p.phase.kinder[id])?.[feld] ?? []).filter((x) => x.id && passt(x)).map((x) => `posten/${x.id}`);
+    return ids.length ? [...new Set(ids)] : [`${id}/${feld}`];
+  };
+  const anpassungen = (...arten) => (phasen.some((p) => (p.phase.anpassungen ?? []).some((a) => arten.includes(a.art))) ? ['ermessen/anpassungen'] : []);
+  const mittel = (id) => [`${id}/einkommen`, `${id}/bedarf`];
+  const kindRechnung = (id) => [`${id}/bedarf`, `${id}/einkommen`, ...mittel(A), ...mittel(B), ...anpassungen('ueberschussanteil', 'barunterhalt')];
+  const topfRechnung = () => [...mittel(A), ...mittel(B), ...kinderIds.flatMap(mittel)];
+  const eheRechnung = (id) => [...mittel(id), ...mittel(anderer(id)), ...kinderIds.map((k) => `${k}/bedarf`), ...anpassungen('ueberschussanteil', 'ehegattenunterhalt_hoechstens')];
   const hinweis = (p, art) => p.ergebnis.hinweise.some((h) => h.art === art);
 
   const m = {
@@ -73,15 +88,15 @@ export function erstelleUnterhaltstext(fall) {
     return !k || k.volljaehrig ? null : { obhut: k.obhut, betreuung: k.obhut === ALT ? k.betreuung : null };
   }).map(({ x, phasen: l }) => {
     const wo = phasenListe(l);
-    return x.obhut === ALT
+    return satz(x.obhut === ALT
       ? `${N[id]} steht ${wo ? `${wo} ` : ''}unter der alternierenden Obhut der Eltern und wird zu ${x.betreuung[A]} % ${P[A].von} und zu ${x.betreuung[B]} % ${P[B].von} betreut.`
-      : `${N[id]} steht ${wo ? `${wo} ` : ''}unter der alleinigen Obhut ${P[x.obhut].gen}.`;
+      : `${N[id]} steht ${wo ? `${wo} ` : ''}unter der alleinigen Obhut ${P[x.obhut].gen}.`, [`fall/${id}`], l);
   }));
   const phasenText = eine
-    ? [`Der Unterhalt ist ${wann(phasen[0])} festzusetzen. Eine Unterteilung in mehrere Phasen ist nicht angezeigt.`]
+    ? [satz(`Der Unterhalt ist ${wann(phasen[0])} festzusetzen. Eine Unterteilung in mehrere Phasen ist nicht angezeigt.`, ['fall/phasen'])]
     : [
       'Die Verhältnisse verändern sich im massgebenden Zeitraum wesentlich. Der Unterhalt ist deshalb in Phasen zu berechnen:',
-      ...phasen.map((p) => `Phase ${p.nr}: ${zeitraum(p)} (${p.phase.gruende?.length ? p.phase.gruende.join('; ') : platz(`Grund für Phase ${p.nr}`)})`),
+      ...phasen.map((p) => satz(`Phase ${p.nr}: ${zeitraum(p)} (${p.phase.gruende?.length ? p.phase.gruende.join('; ') : platz(`Grund für Phase ${p.nr}`)})`, ['fall/phasen'], [p])),
     ];
 
   // --- Einkommen
@@ -90,19 +105,20 @@ export function erstelleUnterhaltstext(fall) {
     const out = gruppen((p) => (p.phase.eltern[id] ?? p.phase.kinder[id])?.einkommen).map(({ x, phasen: l }) => {
       const wo = phasenListe(l);
       const total = summe(x, (q) => q.betrag);
-      if (total === 0) return `${elternteil ? elternteil.Nom : N[id]} erzielt ${wo ? `${wo} ` : ''}kein Einkommen.`;
+      if (total === 0) return satz(`${elternteil ? elternteil.Nom : N[id]} erzielt ${wo ? `${wo} ` : ''}kein Einkommen.`, [`${id}/einkommen`], l);
+      const quelle = x.map((q) => (q.id ? `posten/${q.id}` : `${id}/einkommen`));
       const teile = x.map((q) => `${q.text} ${F(q.betrag)}${q.beleg ? ` [${q.beleg}]` : ''}`);
       const herkunft = x.length > 1 ? ` (${aufzaehlung(teile)})` : ` (${x[0].text}${x[0].beleg ? `; ${x[0].beleg}` : ''})`;
-      return elternteil
+      return satz(elternteil
         ? `${elternteil.Dat} ist ${wo ? `${wo} ` : ''}ein ${x.every((q) => q.hypothetisch) ? 'hypothetisches ' : ''}monatliches Nettoeinkommen von ${F(total)}${herkunft} anzurechnen.`
-        : `${N[id]} hat ${wo ? `${wo} ` : ''}Einkünfte von monatlich ${F(total)}${herkunft}.`;
+        : `${N[id]} hat ${wo ? `${wo} ` : ''}Einkünfte von monatlich ${F(total)}${herkunft}.`, quelle, l, x.length > 1 && { stellen: x.map((q, i) => ({ text: teile[i], quelle: [quelle[i]], phase: nrVon(l) })) });
     });
     const posten = phasen.flatMap((p) => (p.phase.eltern[id] ?? p.phase.kinder[id])?.einkommen ?? []);
     if (posten.some((q) => q.hypothetisch)) {
       const t = posten.find((q) => q.hypothetisch && q.wuerdigung)?.wuerdigung;
-      out.push(frei(t, `Würdigung hypothetisches Einkommen ${elternteil ? elternteil.gen : N[id]}: Zumutbarkeit, tatsächliche Möglichkeit, Übergangsfrist`));
+      out.push(satz(frei(t, `Würdigung hypothetisches Einkommen ${elternteil ? elternteil.gen : N[id]}: Zumutbarkeit, tatsächliche Möglichkeit, Übergangsfrist`), postenVon(id, 'einkommen', (q) => q.hypothetisch)));
     }
-    if (w.einkommen?.[id]) out.push(w.einkommen[id]);
+    if (w.einkommen?.[id]) out.push(satz(w.einkommen[id], [`${id}/wuerdigungEinkommen`]));
     return out;
   };
 
@@ -112,7 +128,8 @@ export function erstelleUnterhaltstext(fall) {
     const namen = [];
     for (const p of phasen) for (const q of bed(p)) if (!namen.some((n) => n.text === q.text && n.stufe === q.stufe)) namen.push({ text: q.text, stufe: q.stufe });
     const wert = (p, n) => (person(p, id) ? summe(bed(p).filter((q) => q.text === n.text && q.stufe === n.stufe), (q) => q.betrag) : null);
-    const teil = (stufe) => namen.filter((n) => n.stufe === stufe).map((n) => zeile(n.text, (p) => wert(p, n)));
+    const quelleVon = (n) => postenVon(id, 'bedarf', (q) => q.text === n.text && q.stufe === n.stufe);
+    const teil = (stufe) => namen.filter((n) => n.stufe === stufe).map((n) => mit(quelleVon(n), zeile(n.text, (p) => wert(p, n))));
     const fam = teil('fam');
     const zeilen = [
       ...(fam.length ? [{ text: 'Betreibungsrechtliches Existenzminimum', werte: [], art: 'titel' }] : []),
@@ -130,11 +147,12 @@ export function erstelleUnterhaltstext(fall) {
       const zusatz = [...eines('herleitung'), ...eines('beleg')].join('; ');
       const texte = eines('wuerdigung');
       const status = vorkommen.find((q) => ['bestritten', 'nicht_belegt'].includes(q.status))?.status;
-      if (texte.length) erl.push(`${n.text}${zusatz ? ` (${zusatz})` : ''}: ${texte.join(' ')}`);
-      else if (status) erl.push(`${n.text}${zusatz ? ` (${zusatz})` : ''}: ${platz(`Würdigung ${n.text} ${wessen}: ${status === 'bestritten' ? 'bestritten' : 'nicht belegt'}`)}`);
-      else if (zusatz) erl.push(`${n.text}: ${zusatz}.`);
+      const sag = (t) => erl.push(satz(t, quelleVon(n)));
+      if (texte.length) sag(`${n.text}${zusatz ? ` (${zusatz})` : ''}: ${texte.join(' ')}`);
+      else if (status) sag(`${n.text}${zusatz ? ` (${zusatz})` : ''}: ${platz(`Würdigung ${n.text} ${wessen}: ${status === 'bestritten' ? 'bestritten' : 'nicht belegt'}`)}`);
+      else if (zusatz) sag(`${n.text}: ${zusatz}.`);
     }
-    return [`Der monatliche Bedarf ${wessen} setzt sich wie folgt zusammen:`, tabelle(zeilen), ...erl, ...(w.bedarf?.[id] ? [w.bedarf[id]] : [])];
+    return [`Der monatliche Bedarf ${wessen} setzt sich wie folgt zusammen:`, tabelle(zeilen, '', [`${id}/bedarf`]), ...erl, ...(w.bedarf?.[id] ? [satz(w.bedarf[id], [`${id}/wuerdigungBedarf`])] : [])];
   };
 
   // --- Überschuss: Einkommen minus Bedarf, damit die Tabelle nachgerechnet werden kann
@@ -162,24 +180,26 @@ export function erstelleUnterhaltstext(fall) {
   const vollBedarf = (p) => summe(p.eingabe.kinder.filter((k) => k.volljaehrig), (k) => netto(p, k.id));
   const topf = (p) => summe([A, B].filter((id) => imTopf(p, id)), (id) => saldo(p, id))
     - summe(p.eingabe.kinder.filter((k) => !k.volljaehrig), (k) => netto(p, k.id)) + ohneAnspruch(p) - buAusserhalb(p) - vollBedarf(p) - spar(p);
+  const mittelKind = (id) => [`${id}/bedarf`, `${id}/einkommen`];
+  const mankoSeite = [A, B].map((id) => `${id}/manko`);
   const ueberschussTabelle = tabelle([
     { text: 'Einkommen', werte: [], art: 'titel' },
-    ...[A, B].map((id) => zeile(P[id].kurz, (p) => (imTopf(p, id) ? elternEin(p, id).einkommen : null))),
+    ...[A, B].map((id) => mit(postenVon(id, 'einkommen'), zeile(P[id].kurz, (p) => (imTopf(p, id) ? elternEin(p, id).einkommen : null)))),
     { text: `${phasen.every((p) => niveau(p) === 0) ? 'Betreibungsrechtliches' : phasen.every((p) => niveau(p)) ? 'Familienrechtliches' : ''} Existenzminimum (Kinder: nach Abzug ihrer Einkünfte)`.trim(), werte: [], art: 'titel' },
-    ...[A, B].map((id) => zeile(P[id].kurz, (p) => (imTopf(p, id) ? bedarfBis(elternEin(p, id), niveau(p)) : null))),
-    ...kinderIds.map((id) => zeile(N[id], (p) => netto(p, id))),
+    ...[A, B].map((id) => mit([`${id}/bedarf`], zeile(P[id].kurz, (p) => (imTopf(p, id) ? bedarfBis(elternEin(p, id), niveau(p)) : null)))),
+    ...kinderIds.map((id) => mit(mittelKind(id), zeile(N[id], (p) => netto(p, id)))),
     ...[
-      zeile('Betreuungsbedingtes Manko', buAusserhalb),
-      zeile('Manko ohne Unterhaltsanspruch (nicht zu berücksichtigen)', ohneAnspruch),
-      zeile('Sparquote', spar),
+      mit(mankoSeite, zeile('Betreuungsbedingtes Manko', buAusserhalb)),
+      mit(mankoSeite, zeile('Manko ohne Unterhaltsanspruch (nicht zu berücksichtigen)', ohneAnspruch)),
+      mit(mankoSeite, zeile('Sparquote', spar)),
     ].filter(hatWert),
     zeile(phasen.every((p) => topf(p) >= 0) ? 'Überschuss' : phasen.every((p) => topf(p) < 0) ? 'Fehlbetrag' : 'Überschuss bzw. Fehlbetrag (negativ)', topf, 'summe'),
-  ]);
+  ], '', topfRechnung());
   const mitUeberschuss = phasen.filter((p) => p.ergebnis.ueberschuss > 0);
   const anteilTabelle = tabelle([
     ...[A, B].map((id) => zeile(P[id].kurz, (p) => (imTopf(p, id) ? p.ergebnis.eltern[id].ueberschussanteil : null))),
     ...minder.map((id) => zeile(N[id], (p) => kindErg(p, id)?.rechnerischerUeberschussanteil ?? null)),
-  ], 'Rechnerische Überschussanteile');
+  ], 'Rechnerische Überschussanteile', ['ermessen/ueberschuss', ...anpassungen('ueberschussanteil'), ...topfRechnung()]);
 
   const stufenSaetze = [];
   for (const p of phasen) {
@@ -191,13 +211,13 @@ export function erstelleUnterhaltstext(fall) {
   const verteilung = [];
   if (mitUeberschuss.length) {
     verteilung.push(anteilTabelle);
-    verteilung.push(frei(w.ueberschuss, 'Würdigung Überschussverteilung: weshalb die Regel der grossen und kleinen Köpfe angewendet oder davon abgewichen wird'));
+    verteilung.push(satz(frei(w.ueberschuss, 'Würdigung Überschussverteilung: weshalb die Regel der grossen und kleinen Köpfe angewendet oder davon abgewichen wird'), ['ermessen/ueberschuss']));
     for (const { x, phasen: l } of gruppen((p) => {
       const a = (p.phase.anpassungen ?? []).filter((q) => q.art === 'ueberschussanteil');
       return a.length && p.ergebnis.ueberschuss > 0 ? a : null;
     })) {
       const wo = phasenListe(l);
-      for (const a of x) verteilung.push(`${wo ? `${gross(wo)} wird der` : 'Der'} Überschussanteil von ${N[a.kind]} ${wo ? '' : 'wird '}auf ${F(a.betrag)} festgesetzt: ${a.grund.trim().replace(/\.?$/, '.')}`);
+      for (const a of x) verteilung.push(satz(`${wo ? `${gross(wo)} wird der` : 'Der'} Überschussanteil von ${N[a.kind]} ${wo ? '' : 'wird '}auf ${F(a.betrag)} festgesetzt: ${a.grund.trim().replace(/\.?$/, '.')}`, ['ermessen/anpassungen'], l));
     }
   } else verteilung.push('Ein Überschuss, der zu verteilen wäre, besteht nicht.');
 
@@ -217,12 +237,12 @@ export function erstelleUnterhaltstext(fall) {
         if (!k || kindEin(p, id).obhut !== ALT) continue;
         const l = p.ergebnis.eltern;
         const tot = l[A].leistungsfaehigkeit + l[B].leistungsfaehigkeit;
-        out.push(`${eine ? 'Nach' : `In Phase ${p.nr} verbleiben nach`} Deckung des eigenen Bedarfs und des eigenen Überschussanteils ${eine ? 'verbleiben ' : ''}${P[A].dat} ${F(l[A].leistungsfaehigkeit)} und ${P[B].dat} ${F(l[B].leistungsfaehigkeit)}${tot ? ` (${prozent(l[A].leistungsfaehigkeit / tot)} bzw. ${prozent(l[B].leistungsfaehigkeit / tot)})` : ''}. Unter Einbezug der Betreuungsanteile hat somit ${P[A].nom} ${prozent(k.quote[A])} und ${P[B].nom} ${prozent(k.quote[B])} des Barunterhalts von ${F(k.anspruch)} zu tragen.`);
+        out.push(satz(`${eine ? 'Nach' : `In Phase ${p.nr} verbleiben nach`} Deckung des eigenen Bedarfs und des eigenen Überschussanteils ${eine ? 'verbleiben ' : ''}${P[A].dat} ${F(l[A].leistungsfaehigkeit)} und ${P[B].dat} ${F(l[B].leistungsfaehigkeit)}${tot ? ` (${prozent(l[A].leistungsfaehigkeit / tot)} bzw. ${prozent(l[B].leistungsfaehigkeit / tot)})` : ''}. Unter Einbezug der Betreuungsanteile hat somit ${P[A].nom} ${prozent(k.quote[A])} und ${P[B].nom} ${prozent(k.quote[B])} des Barunterhalts von ${F(k.anspruch)} zu tragen.`, [`fall/${id}`, ...mittel(A), ...mittel(B)], [p]));
       }
     }
     const zeilen = [
-      zeile('Ungedeckter Barbedarf', feld((k) => k.nettobedarf)),
-      zeile('Überschussanteil', feld((k) => k.ueberschussanteil)),
+      mit(mittelKind(id), zeile('Ungedeckter Barbedarf', feld((k) => k.nettobedarf))),
+      mit(['ermessen/ueberschuss', ...anpassungen('ueberschussanteil'), ...topfRechnung()], zeile('Überschussanteil', feld((k) => k.ueberschussanteil))),
       zeile('Barunterhalt', feld((k) => k.anspruch), 'summe'),
     ];
     const abweichend = phasen.some((p) => kindErg(p, id) && kindErg(p, id).barunterhalt !== kindErg(p, id).anspruch);
@@ -236,24 +256,24 @@ export function erstelleUnterhaltstext(fall) {
       }
       zeilen.push(zeile('Zu überweisender Barunterhalt', (p) => zahltBar(p, id), 'summe'));
     }
-    const bu = zeile('Betreuungsunterhalt', feld((k) => k.betreuungsunterhalt));
+    const bu = mit([...mankoSeite, ...mittel(A), ...mittel(B)], zeile('Betreuungsunterhalt', feld((k) => k.betreuungsunterhalt)));
     if (hatWert(bu)) zeilen.push(bu);
     zeilen.push(zeile('Gerundet', feld((k) => beitrag(k.barunterhalt) + beitrag(k.betreuungsunterhalt)), 'summe'));
-    out.push(tabelle(zeilen));
+    out.push(tabelle(zeilen, '', kindRechnung(id)));
     for (const { x, phasen: l } of vonAn) {
       const wo = phasenListe(l);
-      out.push(`Den Barunterhalt von ${N[id]} schuldet ${wo ? `${wo} ` : ''}${P[x.von].nom}.`);
+      out.push(satz(`Den Barunterhalt von ${N[id]} schuldet ${wo ? `${wo} ` : ''}${P[x.von].nom}.`, [`fall/${id}`], l));
     }
     for (const p of phasen) {
       const k = kindErg(p, id);
       if (!k) continue;
       const wo = eine ? '' : `In Phase ${p.nr} `;
       const a = (p.phase.anpassungen ?? []).find((q) => q.art === 'barunterhalt' && q.kind === id);
-      if (a) out.push(`${wo ? `${wo}wird` : 'Es wird'} der rechnerische Betrag von ${F(k.gerechnet)} nach Ermessen auf ${F(a.betrag)} festgesetzt: ${a.grund.trim().replace(/\.?$/, '.')}`);
+      if (a) out.push(satz(`${wo ? `${wo}wird` : 'Es wird'} der rechnerische Betrag von ${F(k.gerechnet)} nach Ermessen auf ${F(a.betrag)} festgesetzt: ${a.grund.trim().replace(/\.?$/, '.')}`, ['ermessen/anpassungen'], [p]));
       const grenze = kindEin(p, id).obhut !== ALT && k.traegt[anderer(k.von)] > 0 && !a;
-      if (grenze) out.push(`${P[k.von].Nom} kann den Barunterhalt ${eine ? '' : `in Phase ${p.nr} `}nur soweit tragen, als ${P[k.von].ihm} das eigene Existenzminimum verbleibt. Den Rest von ${F(k.traegt[anderer(k.von)])} trägt ${P[anderer(k.von)].nom}.`);
+      if (grenze) out.push(satz(`${P[k.von].Nom} kann den Barunterhalt ${eine ? '' : `in Phase ${p.nr} `}nur soweit tragen, als ${P[k.von].ihm} das eigene Existenzminimum verbleibt. Den Rest von ${F(k.traegt[anderer(k.von)])} trägt ${P[anderer(k.von)].nom}.`, [...mittel(k.von), ...mittelKind(id)], [p]));
       const fehlt = k.fehlbetrag + k.fehlbetragBetreuung;
-      if (fehlt > 0) out.push(`Zur Deckung des gebührenden Unterhalts von ${N[id]} fehlen ${eine ? '' : `in Phase ${p.nr} `}monatlich ${F(fehlt)}${k.fehlbetrag && k.fehlbetragBetreuung ? ` (Barunterhalt ${F(k.fehlbetrag)}, Betreuungsunterhalt ${F(k.fehlbetragBetreuung)})` : ` (${k.fehlbetrag ? 'Barunterhalt' : 'Betreuungsunterhalt'})`}.`);
+      if (fehlt > 0) out.push(satz(`Zur Deckung des gebührenden Unterhalts von ${N[id]} fehlen ${eine ? '' : `in Phase ${p.nr} `}monatlich ${F(fehlt)}${k.fehlbetrag && k.fehlbetragBetreuung ? ` (Barunterhalt ${F(k.fehlbetrag)}, Betreuungsunterhalt ${F(k.fehlbetragBetreuung)})` : ` (${k.fehlbetrag ? 'Barunterhalt' : 'Betreuungsunterhalt'})`}.`, kindRechnung(id), [p]));
     }
     return out;
   };
@@ -265,10 +285,10 @@ export function erstelleUnterhaltstext(fall) {
   }).map(({ x, phasen: l }) => {
     const wo = phasenListe(l);
     const grund = frei(x.grund, `Begründung, ob das Manko ${P[id].gen} betreuungsbedingt ist`);
-    const satz = x.b === false ? 'ist nicht auf die Kinderbetreuung zurückzuführen. Betreuungsunterhalt ist nicht geschuldet.'
+    const folge = x.b === false ? 'ist nicht auf die Kinderbetreuung zurückzuführen. Betreuungsunterhalt ist nicht geschuldet.'
       : typeof x.b === 'number' ? `ist im Umfang von höchstens ${F(x.b)} auf die Kinderbetreuung zurückzuführen.`
         : 'ist auf die Kinderbetreuung zurückzuführen und als Betreuungsunterhalt zu berücksichtigen.';
-    return `${P[id].Nom} kann ${P[id].sein} familienrechtliches Existenzminimum ${wo ? `${wo} ` : ''}nicht selbst decken. ${grund} Das Manko ${satz}`;
+    return satz(`${P[id].Nom} kann ${P[id].sein} familienrechtliches Existenzminimum ${wo ? `${wo} ` : ''}nicht selbst decken. ${grund} Das Manko ${folge}`, [`${id}/manko`, ...mittel(id)], l);
   }));
 
   const beteiligung = phasen.filter((p) => hinweis(p, 'beteiligung_obhutsinhaber'));
@@ -277,9 +297,9 @@ export function erstelleUnterhaltstext(fall) {
       const o = kindImmer(p);
       const v = anderer(o);
       const r = p.ergebnis.eltern;
-      return `${eine ? 'Nach' : `In Phase ${p.nr} verbleiben nach`} Leistung der Unterhaltsbeiträge ${eine ? 'verbleiben ' : ''}${P[o].dat} über dem eigenen Existenzminimum ${F(Math.max(0, r[o].verbleibt))} und ${P[v].dat} ${F(Math.max(0, r[v].verbleibt))}.`;
+      return satz(`${eine ? 'Nach' : `In Phase ${p.nr} verbleiben nach`} Leistung der Unterhaltsbeiträge ${eine ? 'verbleiben ' : ''}${P[o].dat} über dem eigenen Existenzminimum ${F(Math.max(0, r[o].verbleibt))} und ${P[v].dat} ${F(Math.max(0, r[v].verbleibt))}.`, [...mittel(o), ...mittel(v)], [p]);
     }),
-    frei(w.beteiligung, 'Würdigung, ob sich der obhutsberechtigte Elternteil am Barunterhalt zu beteiligen hat'),
+    satz(frei(w.beteiligung, 'Würdigung, ob sich der obhutsberechtigte Elternteil am Barunterhalt zu beteiligen hat'), ['ermessen/beteiligung']),
   ] : [];
 
   // --- Volljährige
@@ -288,15 +308,15 @@ export function erstelleUnterhaltstext(fall) {
     zeile('Ungedeckter Bedarf', (p) => vollErg(p, id)?.nettobedarf ?? null),
     ...[A, B].map((e) => zeile(`Anteil ${P[e].gen}`, (p) => vollErg(p, id)?.traegt[e] ?? null)),
     ...[zeile('Ungedeckt', (p) => vollErg(p, id)?.ungedeckt ?? null)].filter(hatWert),
-  ]), `Die Eltern haben für den Unterhalt von ${N[id]} im Verhältnis der Mittel aufzukommen, die ihnen nach Leistung der übrigen Beiträge verbleiben.`];
+  ], '', kindRechnung(id)), `Die Eltern haben für den Unterhalt von ${N[id]} im Verhältnis der Mittel aufzukommen, die ihnen nach Leistung der übrigen Beiträge verbleiben.`];
 
   // --- Ehegatte
   const ehe = (p) => p.ergebnis.ehegatte;
   const mitEhe = phasen.filter((p) => ehe(p));
   const eheBloecke = [];
   if (fall.ehegattenunterhalt) {
-    if (fall.verfahren === 'scheidung') eheBloecke.push(frei(w.ehegatte, 'Würdigung nachehelicher Unterhalt: Anspruch dem Grundsatz nach und Dauer (Art. 125 ZGB)'));
-    else if (w.ehegatte) eheBloecke.push(w.ehegatte);
+    if (fall.verfahren === 'scheidung') eheBloecke.push(satz(frei(w.ehegatte, 'Würdigung nachehelicher Unterhalt: Anspruch dem Grundsatz nach und Dauer (Art. 125 ZGB)'), ['ermessen/ehegatte']));
+    else if (w.ehegatte) eheBloecke.push(satz(w.ehegatte, ['ermessen/ehegatte']));
     if (!mitEhe.length) eheBloecke.push('Beide Ehegatten können ihren Bedarf und ihren Anteil am Überschuss aus eigenen Mitteln decken. Ein Unterhaltsbeitrag an einen Ehegatten ist nicht geschuldet.');
     for (const id of [A, B]) {
       const l = mitEhe.filter((p) => ehe(p).an === id);
@@ -311,13 +331,13 @@ export function erstelleUnterhaltstext(fall) {
         zeile('Anspruch', f((x) => x.anspruch), 'summe'),
         ...(gekuerzt ? [zeile('Zuzusprechen', f((x) => x.betrag), 'summe')] : []),
         zeile('Gerundet', f((x) => beitrag(x.betrag)), 'summe'),
-      ]));
+      ], '', eheRechnung(id)));
       for (const p of l) {
         const x = ehe(p);
         const a = (p.phase.anpassungen ?? []).find((q) => q.art === 'ehegattenunterhalt_hoechstens');
         const wo = eine ? '' : `in Phase ${p.nr} `;
-        if (a && x.betrag < x.gerechnet) eheBloecke.push(`Der Beitrag ist ${wo}auf ${F(a.betrag)} zu begrenzen: ${a.grund.trim().replace(/\.?$/, '.')}`);
-        if (x.gerechnet < x.anspruch) eheBloecke.push(`Die Mittel ${P[x.von].gen} reichen ${wo}nur für ${F(x.gerechnet)} aus.`);
+        if (a && x.betrag < x.gerechnet) eheBloecke.push(satz(`Der Beitrag ist ${wo}auf ${F(a.betrag)} zu begrenzen: ${a.grund.trim().replace(/\.?$/, '.')}`, ['ermessen/anpassungen'], [p]));
+        if (x.gerechnet < x.anspruch) eheBloecke.push(satz(`Die Mittel ${P[x.von].gen} reichen ${wo}nur für ${F(x.gerechnet)} aus.`, mittel(x.von), [p]));
       }
     }
   }
@@ -327,7 +347,7 @@ export function erstelleUnterhaltstext(fall) {
   const titel = (id) => (P[id] ? P[id].kurz : N[id]);
   const erwaegungen = [
     { titel: 'Rechtliche Grundlagen', bloecke: rechtliches(m) },
-    { titel: minder.length ? 'Obhut und Phasen' : 'Phasen', bloecke: [...obhutSaetze, ...(w.obhut ? [w.obhut] : []), ...phasenText] },
+    { titel: minder.length ? 'Obhut und Phasen' : 'Phasen', bloecke: [...obhutSaetze, ...(w.obhut ? [satz(w.obhut, ['ermessen/obhut'])] : []), ...phasenText] },
     { titel: 'Einkommen', bloecke: [], unter: phasenBeteiligte.map((id) => ({ titel: titel(id), bloecke: einkommenAbsaetze(id) })) },
     { titel: 'Bedarf', bloecke: [], unter: phasenBeteiligte.map((id) => ({ titel: titel(id), bloecke: bedarfBloecke(id) })) },
     { titel: 'Überschuss', bloecke: ['Aus den Einkommen und dem Bedarf ergibt sich folgende Gegenüberstellung:', ueberschussTabelle, ...stufenSaetze, ...verteilung] },
@@ -363,44 +383,53 @@ export function erstelleUnterhaltstext(fall) {
     const ids = minder.filter((id) => r.positionen.some((x) => x.id === id));
     dispositiv.push([
       `${P[r.von].Nom} hat ${P[r.an].dat} an den Unterhalt von ${aufzaehlung(ids.map((id) => N[id]))} monatlich im Voraus folgende Beiträge zu bezahlen:`,
-      ...ids.flatMap((id) => [...(ids.length > 1 ? [`${N[id]}:`] : []), ...r.positionen.filter((x) => x.id === id).map((x) => `${F(x.bar + x.bu)} ${wann(x.p)}${x.bu ? ` (Barunterhalt ${F(x.bar)}, Betreuungsunterhalt ${F(x.bu)})` : ''}`)]),
-      `Hinzu kommen allfällige Familienzulagen, die ${P[r.von].dat} ausgerichtet werden.`,
+      ...ids.flatMap((id) => [...(ids.length > 1 ? [`${N[id]}:`] : []), ...r.positionen.filter((x) => x.id === id).map((x) => satz(`${F(x.bar + x.bu)} ${wann(x.p)}${x.bu ? ` (Barunterhalt ${F(x.bar)}, Betreuungsunterhalt ${F(x.bu)})` : ''}`, kindRechnung(id), [x.p]))]),
+      satz(`Hinzu kommen allfällige Familienzulagen, die ${P[r.von].dat} ausgerichtet werden.`, ids.flatMap((id) => postenVon(id, 'einkommen'))),
     ]);
   }
   if (minder.length && !dispositiv.length) dispositiv.push(['Es wird festgestellt, dass kein Kinderunterhalt geschuldet ist.']);
-  const luecken = minder.flatMap((id) => phasen.filter((p) => kindErg(p, id) && kindErg(p, id).fehlbetrag + kindErg(p, id).fehlbetragBetreuung > 0).map((p) => `${N[id]}: ${F(beitrag(kindErg(p, id).fehlbetrag + kindErg(p, id).fehlbetragBetreuung))} ${wann(p)}`));
+  const luecken = minder.flatMap((id) => phasen.filter((p) => kindErg(p, id) && kindErg(p, id).fehlbetrag + kindErg(p, id).fehlbetragBetreuung > 0).map((p) => satz(`${N[id]}: ${F(beitrag(kindErg(p, id).fehlbetrag + kindErg(p, id).fehlbetragBetreuung))} ${wann(p)}`, kindRechnung(id), [p])));
   if (luecken.length) dispositiv.push(['Zur Deckung des gebührenden Unterhalts fehlen monatlich:', ...luecken]);
-  else if (phasen.some((p) => hinweis(p, 'anpassung_ungedeckt'))) dispositiv.push([platz('Fehlbetrag zur Deckung des gebührenden Unterhalts nach der Anpassung (Art. 301a lit. c ZPO)')]);
+  else if (phasen.some((p) => hinweis(p, 'anpassung_ungedeckt'))) dispositiv.push([satz(platz('Fehlbetrag zur Deckung des gebührenden Unterhalts nach der Anpassung (Art. 301a lit. c ZPO)'), ['ermessen/anpassungen'])]);
   else if (minder.length) dispositiv.push(['Mit diesen Beiträgen ist der gebührende Unterhalt der Kinder gedeckt.']);
   for (const r of richtungen(voll, (p, id) => [A, B].flatMap((e) => {
     const x = beitrag(vollErg(p, id)?.traegt[e] ?? 0);
     return x ? [{ von: e, an: id, x }] : [];
   }))) {
-    dispositiv.push([`${P[r.von].Nom} hat ${N[r.an]} an den Unterhalt monatlich im Voraus folgende Beiträge zu bezahlen:`, ...r.positionen.map((x) => `${F(x.x)} ${wann(x.p)}`)]);
+    dispositiv.push([`${P[r.von].Nom} hat ${N[r.an]} an den Unterhalt monatlich im Voraus folgende Beiträge zu bezahlen:`, ...r.positionen.map((x) => satz(`${F(x.x)} ${wann(x.p)}`, kindRechnung(r.an), [x.p]))]);
   }
   if (fall.ehegattenunterhalt) {
     const l = richtungen(['ehe'], (p) => (ehe(p) && beitrag(ehe(p).betrag) ? [{ von: ehe(p).von, an: ehe(p).an, x: beitrag(ehe(p).betrag) }] : []));
     if (!l.length) dispositiv.push([`Es wird festgestellt, dass kein ${fall.verfahren === 'scheidung' ? 'nachehelicher' : 'ehelicher'} Unterhalt geschuldet ist.`]);
-    for (const r of l) dispositiv.push([`${P[r.von].Nom} hat ${P[r.an].dat} an ${P[r.an].dessen} persönlichen Unterhalt monatlich im Voraus folgende Beiträge zu bezahlen:`, ...r.positionen.map((x) => `${F(x.x)} ${wann(x.p)}`)]);
+    for (const r of l) dispositiv.push([`${P[r.von].Nom} hat ${P[r.an].dat} an ${P[r.an].dessen} persönlichen Unterhalt monatlich im Voraus folgende Beiträge zu bezahlen:`, ...r.positionen.map((x) => satz(`${F(x.x)} ${wann(x.p)}`, eheRechnung(r.an), [x.p]))]);
   }
   if (fall.geleistet) {
     const g = fall.geleistet;
-    dispositiv.push([`${P[g.von].Nom} ist berechtigt, bereits geleistete Unterhaltszahlungen ${g.zeitraum} im Betrag von ${F(g.betrag)} an die Beiträge gemäss den vorstehenden Ziffern anzurechnen.`]);
+    dispositiv.push([satz(`${P[g.von].Nom} ist berechtigt, bereits geleistete Unterhaltszahlungen ${g.zeitraum} im Betrag von ${F(g.betrag)} an die Beiträge gemäss den vorstehenden Ziffern anzurechnen.`, ['ermessen/dispositiv'])]);
   }
+  const vermoegen = phasenBeteiligte.map((id) => ({ text: `${titel(id)} ${fall.vermoegen?.[id] == null ? platz(`Vermögen ${titel(id)}`) : F(fall.vermoegen[id])}`, quelle: [P[id] ? 'fall/parteien' : `fall/${id}`] }));
   dispositiv.push([
     'Die Unterhaltsbeiträge beruhen auf folgenden monatlichen Nettoeinkommen (bei den Kindern einschliesslich Familienzulagen):',
-    tabelle(phasenBeteiligte.map((id) => zeile(titel(id), (p) => person(p, id)?.einkommen ?? null))),
+    tabelle(phasenBeteiligte.map((id) => mit(postenVon(id, 'einkommen'), zeile(titel(id), (p) => person(p, id)?.einkommen ?? null)))),
     ...(eine ? [] : [`${phasen.map((p) => `Phase ${p.nr}: ${zeitraum(p)}`).join('; ')}.`]),
-    `Vermögen: ${phasenBeteiligte.map((id) => `${titel(id)} ${fall.vermoegen?.[id] == null ? platz(`Vermögen ${titel(id)}`) : F(fall.vermoegen[id])}`).join('; ')}.`,
+    satz(`Vermögen: ${vermoegen.map((x) => x.text).join('; ')}.`, ['fall/parteien'], null, { stellen: vermoegen }),
   ]);
-  if (fall.teuerung === false) dispositiv.push(['Die Unterhaltsbeiträge werden nicht an die Teuerung angepasst.']);
+  if (fall.teuerung === false) dispositiv.push([satz('Die Unterhaltsbeiträge werden nicht an die Teuerung angepasst.', ['ermessen/dispositiv'])]);
   else if (fall.teuerung) {
-    dispositiv.push([`Die Unterhaltsbeiträge beruhen auf dem Landesindex der Konsumentenpreise, Stand ${fall.teuerung.stand} (${fall.teuerung.punkte} Punkte). ${platz('Anpassungsklausel Teuerung nach Praxis des Gerichts')}`]);
-  } else dispositiv.push([platz('Teuerung: ob und in welchem Ausmass die Beiträge angepasst werden (Art. 301a lit. d ZPO)')]);
+    dispositiv.push([satz(`Die Unterhaltsbeiträge beruhen auf dem Landesindex der Konsumentenpreise, Stand ${fall.teuerung.stand} (${fall.teuerung.punkte} Punkte). ${platz('Anpassungsklausel Teuerung nach Praxis des Gerichts')}`, ['ermessen/dispositiv'])]);
+  } else dispositiv.push([satz(platz('Teuerung: ob und in welchem Ausmass die Beiträge angepasst werden (Art. 301a lit. d ZPO)'), ['ermessen/dispositiv'])]);
 
   // Hinweise des Rechenkerns, die der Text nicht selbst aufnimmt
   const WARNUNGEN = ['gemischte_obhut', 'eingriff_existenzminimum', 'anpassung_ungedeckt', 'gegenlaeufig', 'sparquote', 'manko_ohne_anspruch'];
   const warnungen = phasen.flatMap((p) => p.ergebnis.hinweise.filter((h) => WARNUNGEN.includes(h.art)).map((h) => ({ phase: p.nr, ...h })));
 
-  return { phasen, erwaegungen, dispositiv, offen, warnungen };
+  // Wo sind die offenen Punkte auszufüllen?
+  const bloecke = [...erwaegungen.flatMap((a) => [...a.bloecke, ...(a.unter ?? []).flatMap((u) => u.bloecke)]), ...dispositiv.flat()].filter((b) => b.text);
+  const offenBei = Object.fromEntries(offen.map((t) => {
+    const b = bloecke.find((x) => x.text.includes(`[${t}]`));
+    return [t, (b?.stellen?.find((s) => s.text.includes(`[${t}]`)) ?? b)?.quelle ?? []];
+  }));
+  const quellen = { ueberschuss: topfRechnung(), offen: offenBei, beitrag: { ...Object.fromEntries(kinderIds.map((id) => [id, kindRechnung(id)])), [A]: eheRechnung(A), [B]: eheRechnung(B) } };
+
+  return { phasen, erwaegungen, dispositiv, offen, warnungen, quellen };
 }

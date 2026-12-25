@@ -16,7 +16,7 @@ const TEXTE = [
 const weg = (id) => { props.form.anpassungen = props.form.anpassungen.filter((a) => a.id !== id); };
 </script>
 <template>
-  <section class="space-y-2">
+  <section class="space-y-2" data-ziel="ermessen/anpassungen">
     <h2 class="font-semibold">Abweichungen von der Rechnung</h2>
     <p class="text-xs text-base-content/70">Jede Abweichung braucht eine Begründung. Sie erscheint im Text, ohne Schlusspunkt eingeben.</p>
     <div v-for="a in form.anpassungen" :key="a.id" class="grid items-end gap-2 rounded-box border border-base-300 p-3 sm:grid-cols-4">
@@ -32,9 +32,9 @@ const weg = (id) => { props.form.anpassungen = props.form.anpassungen.filter((a)
   <section class="mt-6 space-y-2">
     <h2 class="font-semibold">Würdigungen</h2>
     <p class="text-xs text-base-content/70">Was hier leer bleibt und nötig ist, erscheint im Text als Platzhalter.</p>
-    <label v-for="t in TEXTE" :key="t.id" class="block text-xs">{{ t.text }}<textarea v-model="form.wuerdigung[t.id]" rows="3" class="textarea textarea-sm w-full"></textarea></label>
+    <label v-for="t in TEXTE" :key="t.id" :data-ziel="`ermessen/${t.id}`" class="block text-xs">{{ t.text }}<textarea v-model="form.wuerdigung[t.id]" rows="3" class="textarea textarea-sm w-full"></textarea></label>
   </section>
-  <section class="mt-6 space-y-2">
+  <section class="mt-6 space-y-2" data-ziel="ermessen/dispositiv">
     <h2 class="font-semibold">Dispositiv</h2>
     <div class="grid items-end gap-2 sm:grid-cols-3">
       <label class="block text-xs">Anpassung an die Teuerung<select v-model="form.teuerung" class="select select-sm w-full"><option value="offen">offen (Platzhalter)</option><option value="ja">ja</option><option value="nein">nein</option></select></label>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import FallTeil from './components/FallTeil.vue';
 import PersonTeil from './components/PersonTeil.vue';
 import ErmessenTeil from './components/ErmessenTeil.vue';
@@ -7,12 +7,15 @@ import SteuernTeil from './components/SteuernTeil.vue';
 import BelegeTeil from './components/BelegeTeil.vue';
 import SeitenAnsicht from './components/SeitenAnsicht.vue';
 import VorschauTeil from './components/VorschauTeil.vue';
+import HerkunftLeiste from './components/HerkunftLeiste.vue';
 import LoeschKnopf from './components/LoeschKnopf.vue';
-import { leeresFormular, lesbar, namenVon, zuFall } from './ui/formular.js';
+import { importierePdfs, pdfsFuerExport, raeumePdfs } from './ui/pdfs.js';
+import { dossiersVon, leeresFormular, lesbar, namenVon, zuFall } from './ui/formular.js';
 import { dateiname, ergaenze, exportInhalt, istLeer, ladeEntwurf, ladeFaelle, leseImport, loescheFall, sichereEntwurf, speichereFall } from './ui/faelle.js';
 import { istUebernommen, schaetze, uebernimmSteuern, weichtAb } from './ui/steuern.js';
 import { beispiel, musterfall } from './ui/beispiel.js';
-import { leere, lies, z as belege } from './belege/zustand.js';
+import { sprung, vergiss, zeige, zieleVon } from './ui/sprung.js';
+import { leere, lies, schliesseDokumente, z as belege } from './belege/zustand.js';
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
 import { aktiviereNeueFassung, neueFassung, offlineStatus, starteOffline } from './ui/offline.js';
 
@@ -47,6 +50,25 @@ const ergebnis = computed(() => {
   }
 });
 
+// Klick im Text: erste Eingabe zeigen, die übrigen stehen in der Leiste
+const links = ref(null);
+const rechts = ref(null);
+let herkunft = null;
+async function gehe(ziel) {
+  Object.assign(sprung, { aktiv: ziel.key, nr: sprung.nr + 1 });
+  teil.value = ziel.teil;
+  await nextTick();
+  zeige(links.value, ziel.key, sprung.phase);
+}
+function springe({ keys, phase, titel, el }) {
+  const ziele = zieleVon(form.value, keys);
+  if (!ziele.length) return;
+  herkunft = el;
+  Object.assign(sprung, { titel, ziele, phase });
+  gehe(ziele[0]);
+}
+const zurueck = () => (herkunft?.isConnected ? herkunft : rechts.value).scrollIntoView({ block: 'center' });
+
 const steuern = computed(() => (ergebnis.value.fall ? schaetze(form.value, ergebnis.value.fall) : null));
 const steuernAbweichend = computed(() => Boolean(steuern.value?.schaetzung && weichtAb(form.value, ergebnis.value.fall, steuern.value)));
 const uebernehmeSteuern = () => uebernimmSteuern(form.value, ergebnis.value.fall, steuern.value);
@@ -66,18 +88,22 @@ function sichern() {
   }
 }
 watch([stand, fallId], () => { clearTimeout(uhr); uhr = setTimeout(sichern, 400); });
-onMounted(() => { starteOffline(); addEventListener('pagehide', sichern); });
+onMounted(() => { starteOffline(); raeumePdfs(form.value); addEventListener('pagehide', sichern); });
 onBeforeUnmount(() => removeEventListener('pagehide', sichern));
 
-function melde(text) {
+// Erst den Entwurf sichern, sonst hält sein alter Stand entfernte PDFs fest
+const raeumeAuf = () => { sichern(); raeumePdfs(form.value); };
+
+function melde(text, ms = 4000) {
   meldung.value = text;
-  setTimeout(() => { if (meldung.value === text) meldung.value = ''; }, 4000);
+  setTimeout(() => { if (meldung.value === text) meldung.value = ''; }, ms);
 }
 const zu = () => menue.value?.removeAttribute('open');
 function speichern() {
   try {
     fallId.value = speichereFall({ id: fallId.value, formular: form.value }).id;
     faelle.value = ladeFaelle();
+    raeumeAuf();
     melde('Gespeichert');
   } catch {
     speicherFehler.value = 'Speichern nicht möglich. Bitte den Fall als Datei exportieren.';
@@ -94,6 +120,9 @@ function wechsle(formular, id = null) {
   fallId.value = id;
   teil.value = 'fall';
   leere();
+  schliesseDokumente();
+  vergiss();
+  raeumeAuf();
   zu();
 }
 async function musterdossier() {
@@ -109,22 +138,37 @@ function entferne(id) {
   loescheFall(id);
   faelle.value = ladeFaelle();
   if (fallId.value === id) fallId.value = null;
+  raeumeAuf();
 }
-function exportiere() {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportInhalt(form.value)], { type: 'application/json' }));
-  a.download = dateiname(form.value.name);
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+async function exportiere(mitPdf) {
   zu();
+  const formular = form.value;
+  const { name } = formular;
+  const kopie = JSON.parse(JSON.stringify(formular));
+  if (mitPdf) meldung.value = 'Export wird erstellt';
+  try {
+    const { pdfs, fehlend } = mitPdf ? await pdfsFuerExport(kopie) : { pdfs: [], fehlend: [] };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([exportInhalt(kopie, pdfs)], { type: 'application/json' }));
+    a.download = dateiname(name);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    if (fehlend.length) melde(`Exportiert, aber ohne: ${fehlend.join(', ')}`, 12000);
+    else melde('Exportiert');
+  } catch {
+    melde('Export nicht möglich. Bei sehr grossen Dossiers bitte ohne PDF exportieren.', 12000);
+  }
 }
 async function importiere(e) {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
   try {
-    wechsle(leseImport(await f.text()));
-    melde('Importiert');
+    const { formular, pdfs } = leseImport(await f.text());
+    const fehlend = await importierePdfs(formular, pdfs);
+    wechsle(formular);
+    if (fehlend.length) melde(`Importiert, aber ohne: ${fehlend.join(', ')}`, 12000);
+    else melde('Importiert');
   } catch (err) {
     melde(err.message);
   }
@@ -145,7 +189,8 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
             <div class="flex flex-wrap gap-1">
               <button type="button" class="btn btn-ghost btn-sm" @click="wechsle(leeresFormular())">Neuer Fall</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="wechsle(beispiel())">Beispiel</button>
-              <button type="button" class="btn btn-ghost btn-sm" @click="exportiere">Exportieren</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="exportiere(true)">Exportieren</button>
+              <button v-if="dossiersVon(form).length" type="button" class="btn btn-ghost btn-sm" @click="exportiere(false)">Exportieren ohne PDF</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="datei.click()">Importieren</button>
             </div>
             <p class="px-2 pt-2 text-xs text-base-content/70">{{ faelle.length ? 'In diesem Browser gespeichert:' : 'Noch keine Fälle gespeichert.' }}</p>
@@ -163,19 +208,20 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
       <p v-if="speicherFehler" role="alert" class="bg-error px-4 py-1 text-sm text-error-content">{{ speicherFehler }}</p>
     </header>
     <main class="mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <div class="rounded-box border border-base-300 bg-base-100 p-4">
+      <div ref="links" class="rounded-box border border-base-300 bg-base-100 p-4">
+        <HerkunftLeiste @gehe="gehe" @zurueck="zurueck" />
         <nav class="mb-4 flex flex-wrap gap-1 border-b border-base-300 pb-2" aria-label="Eingabe">
-          <button v-for="t in teile" :key="t.id" type="button" class="btn btn-sm" :class="teil === t.id ? 'btn-neutral' : 'btn-ghost font-normal'" :aria-current="teil === t.id ? 'page' : undefined" @click="teil = t.id">{{ t.text }}</button>
+          <button v-for="t in teile" :key="t.id" type="button" class="btn btn-sm" :class="teil === t.id ? 'btn-neutral' : 'btn-ghost font-normal'" :aria-current="teil === t.id ? 'page' : undefined" @click="vergiss(); teil = t.id">{{ t.text }}</button>
         </nav>
         <FallTeil v-if="teil === 'fall'" :form="form" />
-        <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="musterdossier" />
+        <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="musterdossier" @entfernt="raeumeAuf" />
         <SteuernTeil v-else-if="teil === 'steuern'" :form="form" :steuern="steuern" :abweichend="steuernAbweichend" :bereit="Boolean(ergebnis.fall)" @uebernehmen="uebernehmeSteuern" />
         <ErmessenTeil v-else-if="teil === 'ermessen'" :form="form" />
         <PersonTeil v-else-if="person" :key="person.id" :form="form" :person="person" />
       </div>
-      <div class="rounded-box border border-base-300 bg-base-100 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+      <div ref="rechts" class="rounded-box border border-base-300 bg-base-100 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         <SeitenAnsicht v-if="teil === 'belege'" />
-        <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" :steuern-veraltet="steuernAbweichend && istUebernommen(form)" @steuern="uebernehmeSteuern" />
+        <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" :steuern-veraltet="steuernAbweichend && istUebernommen(form)" @steuern="uebernehmeSteuern" @sprung="springe" />
       </div>
     </main>
   </div>

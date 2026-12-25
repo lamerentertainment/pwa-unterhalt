@@ -139,7 +139,7 @@ test('Speichern, Entwurf, Export und Import erhalten das Ergebnis', () => {
   assert.equal(ladeFaelle(s).length, 0);
   sichereEntwurf({ id: null, formular: beispiel() }, s);
   assert.deepEqual(beitraege(ladeEntwurf(s).formular), ENTSCHEID);
-  assert.deepEqual(beitraege(leseImport(exportInhalt(beispiel()))), ENTSCHEID);
+  assert.deepEqual(beitraege(leseImport(exportInhalt(beispiel())).formular), ENTSCHEID);
   assert.throws(() => leseImport('{}'), /nicht aus dieser App/);
   assert.throws(() => leseImport('x'), /JSON/);
 });

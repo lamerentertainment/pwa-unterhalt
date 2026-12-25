@@ -34,10 +34,12 @@ async function formularfelder(page, viewport) {
 // Bild mit wenig Text darüber: ein Scan, in den etwas hineingeschrieben wurde. Die Texterkennung liest beides.
 const WENIG_TEXT = 400;
 
+export const oeffnePdf = (daten) => pdfjs.getDocument({
+  data: daten, wasmUrl: new URL(`${BASIS}wasm/`, location.href).href, isEvalSupported: false, verbosity: pdfjs.VerbosityLevel.ERRORS,
+}).promise;
+
 export async function lesePdf(daten, { melde, signal } = {}) {
-  const pdf = await pdfjs.getDocument({
-    data: daten, wasmUrl: new URL(`${BASIS}wasm/`, location.href).href, isEvalSupported: false, verbosity: pdfjs.VerbosityLevel.ERRORS,
-  }).promise;
+  const pdf = await oeffnePdf(daten);
   try {
     const seiten = [];
     for (let nr = 1; nr <= pdf.numPages; nr += 1) {

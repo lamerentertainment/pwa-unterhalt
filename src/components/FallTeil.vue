@@ -14,7 +14,7 @@ const einfuegen = () => { if (neueAb.value) { fuegePhaseEin(props.form, neueAb.v
 const grund = (p) => p.gruende.join('; ');
 </script>
 <template>
-  <section class="space-y-3">
+  <section class="space-y-3" data-ziel="fall/parteien">
     <h2 class="font-semibold">Verfahren und Parteien</h2>
     <div class="grid gap-2 sm:grid-cols-2">
       <label class="block text-xs">Verfahren<select v-model="form.verfahren" class="select select-sm w-full"><option v-for="v in VERFAHREN" :key="v.id" :value="v.id">{{ v.text }}</option></select></label>
@@ -28,7 +28,7 @@ const grund = (p) => p.gruende.join('; ');
     </div>
   </section>
 
-  <section class="mt-6 space-y-3">
+  <section class="mt-6 space-y-3" data-ziel="fall/phasen">
     <h2 class="font-semibold">Phasen</h2>
     <div v-for="(p, i) in form.phasen" :key="p.id" class="flex flex-wrap items-end gap-2">
       <label class="block text-xs">Phase {{ i + 1 }} ab<input v-model.lazy="p.ab" type="date" class="input input-sm w-40" /></label>
@@ -48,7 +48,7 @@ const grund = (p) => p.gruende.join('; ');
 
   <section class="mt-6 space-y-3">
     <h2 class="font-semibold">Kinder</h2>
-    <div v-for="k in form.kinder" :key="k.id" class="space-y-2 rounded-box border border-base-300 p-3">
+    <div v-for="k in form.kinder" :key="k.id" :data-ziel="`fall/${k.id}`" class="space-y-2 rounded-box border border-base-300 p-3">
       <div class="grid items-end gap-2 sm:grid-cols-4">
         <label class="block text-xs">Name<input v-model="k.name" class="input input-sm w-full" /></label>
         <label class="block text-xs">Geschlecht<select v-model="k.geschlecht" class="select select-sm w-full"><option value="w">weiblich</option><option value="m">männlich</option></select></label>

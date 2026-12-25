@@ -10,6 +10,8 @@ const ENTWURF = 'unterhalt-entwurf';
 const istObjekt = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const KARTEN = new Set(['betraege', 'sparquote', 'betreuungsbedingt', 'hoechstens', 'mankoGrund', 'obhut', 'anteilE1', 'einkuenfte', 'abzuege']);
 
+const istFundstelle = (x) => istObjekt(x) && typeof x.pdf === 'string' && typeof x.datei === 'string' && Number.isInteger(x.seite) && x.seite > 0 && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(x[k]));
+
 // An eine Vorlage angleichen: fehlende Felder ergänzen, falsche Typen verwerfen. Listen separat.
 function angleichen(vorlage, wert) {
   if (!istObjekt(wert)) return vorlage;
@@ -28,8 +30,9 @@ export function ergaenze(roh) {
   const leer = leeresFormular();
   const f = angleichen(leer, roh);
   const listen = (p) => {
-    p.einkommen = p.einkommen.map((x) => angleichen(neuerPosten(), x));
-    p.bedarf = p.bedarf.map((x) => angleichen(neuePosition(), x));
+    const posten = (vorlage) => (x) => { const y = angleichen(vorlage(), x); y.fundstellen = y.fundstellen.filter(istFundstelle); return y; };
+    p.einkommen = p.einkommen.map(posten(neuerPosten));
+    p.bedarf = p.bedarf.map(posten(neuePosition));
     return p;
   };
   f.eltern = leer.eltern.map((e, i) => listen({ ...angleichen(e, f.eltern[i]), id: e.id }));
@@ -41,6 +44,7 @@ export function ergaenze(roh) {
   }
   f.kinder = kinder;
   f.phasen = f.phasen.map((p) => angleichen(neuePhase(), p));
+  f.dossiers = f.dossiers.filter((d) => istObjekt(d) && typeof d.id === 'string' && typeof d.datei === 'string').map(({ id, datei }) => ({ id, datei }));
   if (!f.phasen.length) f.phasen = [neuePhase()];
   f.anpassungen = f.anpassungen.map((a) => angleichen(neueAnpassung(), a));
   return f;
@@ -83,8 +87,10 @@ export function ladeEntwurf(speicher = localStorage) {
   return e ? { id: typeof e.id === 'string' ? e.id : null, formular: ergaenze(e.formular) } : null;
 }
 
-export const exportInhalt = (formular) => JSON.stringify({ format: FORMAT, version: VERSION, exportiert: new Date().toISOString(), formular }, null, 2);
+// pdfs: [{ id, datei, daten: Base64 }]
+export const exportInhalt = (formular, pdfs = []) => JSON.stringify({ format: FORMAT, version: VERSION, exportiert: new Date().toISOString(), formular, ...(pdfs.length && { pdfs }) }, null, 2);
 
+// Ergebnis: { formular, pdfs }; ob ein PDF zu seiner Prüfsumme passt, prüft ui/pdfs.js
 export function leseImport(text) {
   let d;
   try {
@@ -94,7 +100,8 @@ export function leseImport(text) {
   }
   if (d?.format !== FORMAT || !istObjekt(d.formular)) throw new Error('Die Datei stammt nicht aus dieser App.');
   if (d.version > VERSION) throw new Error('Die Datei stammt aus einer neueren Fassung der App.');
-  return ergaenze(d.formular);
+  const pdfs = Array.isArray(d.pdfs) ? d.pdfs.filter((p) => istObjekt(p) && typeof p.id === 'string' && typeof p.daten === 'string') : [];
+  return { formular: ergaenze(d.formular), pdfs };
 }
 
 export const dateiname = (name) => `Unterhalt ${String(name || 'Fall').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80)}.json`;

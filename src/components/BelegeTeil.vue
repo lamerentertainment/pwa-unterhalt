@@ -2,10 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { ARTEN, ZIELE } from '../belege/regeln.js';
 import { aktualisiere, alle, bestaetige, leere, lies, neuerVorschlag, seiten, verbinde, vorhanden, waehle, z } from '../belege/zustand.js';
-import { betrag, namenVon } from '../ui/formular.js';
+import { hole } from '../belege/speicher.js';
+import LoeschKnopf from './LoeschKnopf.vue';
+import { betrag, dossiersVon, entferneDossier, namenVon } from '../ui/formular.js';
 
 const props = defineProps({ form: { type: Object, required: true } });
-const emit = defineEmits(['muster']);
+const emit = defineEmits(['muster', 'entfernt']);
 const namen = computed(() => namenVon(props.form));
 const personen = computed(() => [...props.form.eltern, ...props.form.kinder]);
 const datei = ref(null);
@@ -22,6 +24,17 @@ async function nimm(f) {
   if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { z.fehler = 'Bitte eine PDF-Datei wählen.'; return; }
   await lies(f.name, await f.arrayBuffer(), props.form);
 }
+const dossiers = computed(() => dossiersVon(props.form));
+async function erneut(d) {
+  const blob = await hole(d.id).catch(() => null);
+  if (blob) await lies(d.datei, await blob.arrayBuffer(), props.form);
+  else z.fehler = `«${d.datei}» ist in diesem Browser nicht gespeichert. Bitte die Datei neu wählen.`;
+}
+function entferne(d) {
+  if (z.pdfId === d.id) leere();
+  entferneDossier(props.form, d.id);
+  emit('entfernt');
+}
 const gewaehlt = (e) => { const f = e.target.files[0]; e.target.value = ''; nimm(f); };
 const fallen = (e) => { ueber.value = false; nimm(e.dataTransfer.files[0]); };
 const aendere = (v) => { v.bearbeitet = true; };
@@ -35,7 +48,7 @@ function problem(v) {
 <template>
   <section class="space-y-3">
     <h2 class="font-semibold">Belegdossier einlesen</h2>
-    <p class="text-xs text-base-content/70">Das PDF bleibt auf diesem Gerät und wird nicht gespeichert. Nach dem Schliessen der Seite muss es neu eingelesen werden; übernommene Beträge bleiben erhalten.</p>
+    <p class="text-xs text-base-content/70">Das PDF bleibt auf diesem Gerät. Es wird mit dem Fall im Browser gespeichert, beim Exportieren mitgegeben und mit dem Fall gelöscht.</p>
     <div class="grid gap-2 sm:grid-cols-2">
       <label v-for="p in personen" :key="p.id" class="block text-xs">Name in den Belegen: {{ namen[p.id] }}<input v-model.lazy="p.belegname" class="input input-sm w-full" placeholder="Vorname Nachname" /></label>
       <label class="block text-xs">Eingereicht von<select v-model="z.einreicher" class="select select-sm w-full"><option v-for="e in form.eltern" :key="e.id" :value="e.id">{{ namen[e.id] }}</option></select></label>
@@ -55,6 +68,14 @@ function problem(v) {
       </template>
       <input ref="datei" type="file" accept="application/pdf,.pdf" class="hidden" aria-label="PDF wählen" @change="gewaehlt" />
     </div>
+    <ul v-if="dossiers.length" class="space-y-1 text-sm">
+      <li v-for="d in dossiers" :key="d.id" class="flex items-center gap-2">
+        <span class="min-w-0 flex-1 truncate">{{ d.datei }}</span>
+        <span v-if="d.id === z.pdfId" class="text-xs text-base-content/70">geöffnet</span>
+        <button v-else type="button" class="btn btn-ghost btn-xs" :disabled="z.laeuft" @click="erneut(d)">Öffnen</button>
+        <LoeschKnopf :titel="`${d.datei} entfernen`" @loeschen="entferne(d)" />
+      </li>
+    </ul>
     <p v-if="z.fehler" role="alert" class="text-sm text-error">{{ z.fehler }}</p>
     <p v-if="fehlerSeiten.length" role="alert" class="text-sm text-error">Texterkennung fehlgeschlagen auf Seite {{ fehlerSeiten.join(', ') }}.</p>
   </section>

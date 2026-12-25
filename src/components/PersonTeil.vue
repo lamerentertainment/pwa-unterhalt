@@ -12,17 +12,17 @@ const elternNamen = computed(() => props.form.eltern.map((e) => ({ id: e.id, tex
 const MANKO = [{ id: 'ja', text: 'ganz betreuungsbedingt' }, { id: 'hoechstens', text: 'höchstens im Betrag von' }, { id: 'nein', text: 'nicht betreuungsbedingt' }];
 </script>
 <template>
-  <section class="space-y-2">
+  <section class="space-y-2" :data-ziel="`${person.id}/einkommen`">
     <h2 class="font-semibold">Einkommen</h2>
     <PostenTabelle :form="form" :person="person" :name="name" feld="einkommen" />
-    <label class="block text-xs">Würdigung zum Einkommen<textarea v-model="person.wuerdigungEinkommen" rows="2" class="textarea textarea-sm w-full"></textarea></label>
+    <label class="block text-xs" :data-ziel="`${person.id}/wuerdigungEinkommen`">Würdigung zum Einkommen<textarea v-model="person.wuerdigungEinkommen" rows="2" class="textarea textarea-sm w-full"></textarea></label>
   </section>
-  <section class="mt-6 space-y-2">
+  <section class="mt-6 space-y-2" :data-ziel="`${person.id}/bedarf`">
     <h2 class="font-semibold">Bedarf</h2>
     <PostenTabelle :form="form" :person="person" :name="name" feld="bedarf" :kind="kind" :eltern-namen="elternNamen" />
-    <label class="block text-xs">Würdigung zum Bedarf<textarea v-model="person.wuerdigungBedarf" rows="2" class="textarea textarea-sm w-full"></textarea></label>
+    <label class="block text-xs" :data-ziel="`${person.id}/wuerdigungBedarf`">Würdigung zum Bedarf<textarea v-model="person.wuerdigungBedarf" rows="2" class="textarea textarea-sm w-full"></textarea></label>
   </section>
-  <section v-if="!kind" class="mt-6 space-y-2">
+  <section v-if="!kind" class="mt-6 space-y-2" :data-ziel="`${person.id}/manko`">
     <h2 class="font-semibold">Manko und Sparquote</h2>
     <p class="text-xs text-base-content/70">Die Angaben zum Manko wirken nur, wenn das Einkommen den eigenen Bedarf nicht deckt.</p>
     <div v-for="(p, i) in form.phasen" :key="p.id" class="grid items-end gap-2 sm:grid-cols-4">

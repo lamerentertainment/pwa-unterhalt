@@ -77,6 +77,7 @@ export function uebernimmSteuern(f, fall, { schaetzung, einheiten }) {
         x.betraege[ph.id] = String(summe(steuern(neu.phasen[i], p.id).filter((y) => (y.bei ?? '') === bei), (y) => y.betrag) / 100);
       });
       x.beleg = '';
+      x.fundstellen = [];
       x.status = '';
       if (elternteil) {
         const e = einheiten.map((je) => zahl(je[p.id].einheiten));

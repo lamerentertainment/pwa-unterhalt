@@ -46,7 +46,7 @@ const hinweise = computed(() => {
 });
 </script>
 <template>
-  <section class="space-y-3">
+  <section class="space-y-3" data-ziel="steuern/schaetzung">
     <h2 class="font-semibold">Steuern schätzen</h2>
     <p class="text-xs text-base-content/70">Für Wohnsitz im Kanton Luzern, getrennt besteuert, ohne Vermögenssteuer. Einkommen, Unterhalt und Bedarf stammen aus dem Fall. Steuern und Unterhalt werden aufeinander abgestimmt.</p>
     <div v-for="e in form.eltern" :key="e.id" class="space-y-2 rounded-box border border-base-300 p-3">

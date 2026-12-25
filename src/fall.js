@@ -13,8 +13,8 @@
 // }
 // Phase, je Elternteil: { einkommen: [Posten], bedarf: [Position], sparquote?, mankoBetreuungsbedingt?, mankoGrund? }
 // Phase, je Kind:       { einkommen: [Posten], bedarf: [Position], obhut, betreuung?, volljaehrig? }
-// Posten:   { text, betrag, beleg?, hypothetisch?, wuerdigung? }
-// Position: { text, betrag, stufe, etappe?, bei?, herleitung?, beleg?, status?, wuerdigung? }
+// Posten:   { id?, text, betrag, beleg?, hypothetisch?, wuerdigung? }
+// Position: { id?, text, betrag, stufe, etappe?, bei?, herleitung?, beleg?, status?, wuerdigung? }
 //           status: 'belegt' | 'anerkannt' | 'bestritten' | 'pauschale' | 'nicht_belegt'
 import { berechnePhase } from './rechnen/unterhalt.js';
 import { summe } from './rechnen/geld.js';

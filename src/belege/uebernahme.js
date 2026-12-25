@@ -19,7 +19,7 @@ export function bisher(f, id, ziel, phase) {
 }
 
 // weise: 'ersetzen' | 'zusaetzlich'
-export function uebernimm(f, { person: id, ziel, betrag, phase, beleg, weise = 'ersetzen', text = '' }) {
+export function uebernimm(f, { person: id, ziel, betrag, phase, beleg, weise = 'ersetzen', text = '', fundstellen = [] }) {
   const p = person(f, id);
   if (!p) throw new Error('Person auswählen.');
   let x = weise === 'ersetzen' ? zielPosten(f, id, ziel) : null;
@@ -30,6 +30,9 @@ export function uebernimm(f, { person: id, ziel, betrag, phase, beleg, weise = '
   }
   x.betraege[phase] = betrag;
   if (beleg && !x.beleg.split('; ').includes(beleg)) x.beleg = [x.beleg, beleg].filter(Boolean).join('; ');
+  // Neuste zuerst; dieselbe Stelle nur einmal
+  const gleich = (a, b) => ['pdf', 'seite', 'phase', 'x', 'y'].every((k) => a[k] === b[k]);
+  x.fundstellen = [...fundstellen, ...(x.fundstellen ?? []).filter((a) => !fundstellen.some((b) => gleich(a, b)))];
   if ('status' in x && !x.status) x.status = 'belegt';
   return x.id;
 }

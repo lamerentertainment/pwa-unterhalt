@@ -34,3 +34,7 @@ Auffälligkeiten der Rechnung stehen in `warnungen`.
 - Wortlaut der Teuerungsklausel (jetzt Platzhalter) und der Klausel zu den Familienzulagen
 - Dispositiv: ob Bar- und Betreuungsunterhalt getrennt ausgewiesen werden
 - ZGB: Für den 1.1.2027 meldet die Rechtssammlung eine neue Fassung; betroffene Artikel vor Gebrauch nachprüfen
+
+## Vom Text zur Eingabe
+
+Absätze, Tabellenzeilen und einzelne Beträge tragen in der Vorschau ihre Quelle (`quelle`, Schlüssel in `src/ui/sprung.js`). Ein Klick öffnet den Posten samt Belegseite. Errechnete Beträge führen zu allen Eingaben, auf denen sie beruhen. Die Kopie für Word enthält davon nichts. Neue Textbausteine mit Beträgen brauchen eine Quelle; `tests/sprung.test.mjs` prüft, dass jede zu einer Eingabe führt.

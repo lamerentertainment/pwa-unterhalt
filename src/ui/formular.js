@@ -38,10 +38,11 @@ export const STUFEN = [
 let zaehler = 0;
 export const neueId = (art) => `${art}${Date.now().toString(36)}${(zaehler += 1).toString(36)}`;
 
-export const neuerPosten = (text = '') => ({ id: neueId('p'), text, betraege: {}, hypothetisch: false, beleg: '', wuerdigung: '' });
+// fundstellen: Stellen im eingelesenen PDF, siehe belege/uebernahme.js
+export const neuerPosten = (text = '') => ({ id: neueId('p'), text, betraege: {}, hypothetisch: false, beleg: '', fundstellen: [], wuerdigung: '' });
 // art: '' | 'grundbetrag' (Standardwert) | 'wohnkosten' (abzüglich Anteil der Kinder) | 'wohnanteil'
 export const neuePosition = (text = '', stufe = 'be', art = '') => ({
-  id: neueId('p'), art, text, stufe, bei: '', status: '', betraege: {}, herleitung: '', beleg: '', wuerdigung: '',
+  id: neueId('p'), art, text, stufe, bei: '', status: '', betraege: {}, herleitung: '', beleg: '', fundstellen: [], wuerdigung: '',
 });
 export const neuePhase = (ab = '', grund = '') => ({ id: neueId('f'), ab, grund });
 export const neueAnpassung = (phase = '') => ({ id: neueId('a'), phase, art: 'ueberschussanteil', kind: '', betrag: '', grund: '' });
@@ -77,10 +78,24 @@ export function leeresFormular() {
     name: '', verfahren: 'eheschutz', ehegattenunterhalt: true,
     eltern: [neuerElternteil('e1', 'm'), neuerElternteil('e2', 'w')],
     kinder: [neuesKind()], phasen: [neuePhase()], bis: '', anpassungen: [],
+    dossiers: [], // eingelesene PDFs: { id: Prüfsumme, datei }; die Dateien liegen in belege/speicher.js
     wuerdigung: { obhut: '', ueberschuss: '', beteiligung: '', ehegatte: '' },
     teuerung: 'offen', teuerungStand: '', teuerungPunkte: '',
     geleistet: { aktiv: false, von: 'e1', betrag: '', zeitraum: '' },
   };
+}
+
+// PDFs, die zu einem Fall gehören; ältere Fälle kennen nur die Fundstellen. Verträgt auch ungeprüfte Daten.
+export function dossiersVon(f) {
+  const l = new Map();
+  const nimm = (id, datei) => { if (typeof id === 'string' && id && !l.has(id)) l.set(id, { id, datei: String(datei ?? '') || 'Dossier' }); };
+  for (const d of f?.dossiers ?? []) nimm(d?.id, d?.datei);
+  for (const p of [...(f?.eltern ?? []), ...(f?.kinder ?? [])]) for (const x of [...(p?.einkommen ?? []), ...(p?.bedarf ?? [])]) for (const s of x?.fundstellen ?? []) nimm(s?.pdf, s?.datei);
+  return [...l.values()];
+}
+export function entferneDossier(f, id) {
+  f.dossiers = f.dossiers.filter((d) => d.id !== id);
+  for (const p of [...f.eltern, ...f.kinder]) for (const x of [...p.einkommen, ...p.bedarf]) x.fundstellen = x.fundstellen.filter((s) => s.pdf !== id);
 }
 
 // --- Werte je Phase
@@ -223,7 +238,7 @@ export function zuFall(f) {
       const b = lies(am(x.betraege), `${namen[p.id]}, ${x.text || 'Einkommen'}${wo}`);
       if (!b) return [];
       if (leer(x.text)) melde(`${namen[p.id]}, Einkommen`, 'Bezeichnung fehlt.');
-      return [wenn({ text: x.text.trim(), betrag: b, hypothetisch: x.hypothetisch, beleg: x.beleg.trim(), wuerdigung: x.wuerdigung.trim() })];
+      return [wenn({ id: x.id, text: x.text.trim(), betrag: b, hypothetisch: x.hypothetisch, beleg: x.beleg.trim(), wuerdigung: x.wuerdigung.trim() })];
     });
 
     const rohwert = (p, x) => {
@@ -235,7 +250,7 @@ export function zuFall(f) {
       return s ?? 0;
     };
     const position = (x, b, mehr = {}) => wenn({
-      text: x.text.trim(), betrag: b, stufe: x.stufe === 'be' ? 'be' : 'fam', etappe: x.stufe === 'be' ? '' : x.stufe,
+      id: x.id, text: x.text.trim(), betrag: b, stufe: x.stufe === 'be' ? 'be' : 'fam', etappe: x.stufe === 'be' ? '' : x.stufe,
       status: x.status, herleitung: x.herleitung.trim(), beleg: x.beleg.trim(), wuerdigung: x.wuerdigung.trim(), ...mehr,
     });
     const wohnanteil = { e1: 0, e2: 0 };
