@@ -85,18 +85,18 @@ export const ARTEN = [
   { id: 'hypothek', text: 'Hypothekarzins', merkmale: [[/hypothekarzins|hypothekarvertrag|zinsabrechnung|festhypothek|saron-?hypothek/, 4], [/hypothek/, 1], [/amortisation/, 1]],
     suche: [{ ziel: Z.wohnen, muster: [/(?:hypothekar)?zins(?:betrag|en)?\b.*total|total.*zins/, /hypothekarzins|\bzins\b/], nicht: /amortisation|zinssatz/ }],
     hinweis: 'Amortisation ist nicht enthalten. Unterhalts- und Nebenkosten der Liegenschaft fehlen noch.' },
-  { id: 'krankenkasse', text: 'Krankenkassenpolice', merkmale: [[/versicherungspolice|versicherungsausweis|pramienrechnung|\bpolice\b/, 3], [/krankenversicherung|krankenkasse|krankenpflege/, 2], [/\bkvg\b/, 1], [/\bvvg\b/, 1], [/franchise/, 1], [/\bpramie/, 1]],
+  { id: 'krankenkasse', text: 'Krankenkassenpolice', merkmale: [[/versicherungspolice|versicherungsausweis|pramienrechnung|pramienubersicht|\bpolice\b/, 3], [/grundversicherung/, 1], [/zusatzversicherung/, 1], [/krankenversicherung|krankenkasse|krankenpflege/, 2], [/\bkvg\b/, 1], [/\bvvg\b/, 1], [/franchise/, 1], [/\bpramie/, 1]],
     monate: 1,
     suche: [
-      { ziel: Z.kvg, muster: [/obligatorische krankenpflege|grundversicherung|\bokp\b|\bkvg\b/], alle: true, nicht: /\btotal|umweltabgabe|verbilligung|gesetz/ },
-      { ziel: Z.vvg, muster: [/\bvvg\b|zusatzversicherung|spitalzusatz|spitalversicherung|zahnversicherung/], alle: true, nicht: /\btotal|gesetz|\bkvg\b/ },
+      { ziel: Z.kvg, muster: [/obligatorische krankenpflege|grundversicherung|\bokp\b|\bkvg\b/], alle: true, nicht: /\btotal|umweltabgabe|verbilligung|gesetz|rabatt|gunsten/ },
+      { ziel: Z.vvg, muster: [/\bvvg\b|zusatzversicherung|spitalzusatz|spitalversicherung|zahnversicherung/], alle: true, nicht: /\btotal|gesetz|\bkvg\b|rabatt|gunsten/ },
     ] },
   { id: 'gesundheit', text: 'Leistungsabrechnung Krankenkasse', merkmale: [[/leistungsabrechnung|kostenbeteiligung/, 4], [/selbstbehalt/, 1], [/franchise/, 1]],
     suche: [{ ziel: Z.gesundheit, muster: [/(?:total|summe).*(?:kostenbeteiligung|zu ihren lasten)|kostenbeteiligung.*total/, /zu ihren lasten|kostenbeteiligung/] }],
     hinweis: 'Nur regelmässig anfallende, ungedeckte Kosten gehören zum Bedarf.' },
-  { id: 'steuern', text: 'Steuerrechnung', merkmale: [[/steuerrechnung|steuerveranlagung|veranlagungsverfugung|schlussrechnung|akontorechnung/, 4], [/steueramt|steuerverwaltung/, 2], [/bundessteuer|gemeindesteuer|staatssteuer|staats- und/, 2], [/steuerbares einkommen/, 1]],
+  { id: 'steuern', text: 'Steuerrechnung', merkmale: [[/steuerrechnung|steuerveranlagung|veranlagungsverfugung|schlussrechnung|akontorechnung/, 4], [/steueramt\b|steuerverwaltung/, 2], [/bundessteuer|gemeindesteuer|staatssteuer|staats- und/, 2], [/steuerbares einkommen/, 1]],
     monate: 12,
-    suche: [{ ziel: Z.steuern, muster: [/(?:total|summe).*steuer|steuer.*total|steuerbetrag/, TOTAL], nicht: /steuerbar|einkommen|vermogen|bereits|verrechnung|zins/ }],
+    suche: [{ ziel: Z.steuern, muster: [/geschuldete steuer|(?:total|summe).*steuer|steuer.*total|steuerbetrag/, TOTAL], vorzug: /geschuldete steuer/, nicht: /einfache|\beinf\.|steuerbar|einkommen|vermogen|bereits|verrechnung|zins/ }],
     hinweis: 'Frühere Steuern beruhen oft auf gemeinsamer Veranlagung. Massgebend ist die voraussichtliche Belastung nach der Trennung.' },
   { id: 'betreuung', text: 'Fremdbetreuung', merkmale: [[/kindertagesstatte|\bkita\b|kinderkrippe|tagesfamilie|mittagstisch|tagesstruktur|\bhort\b/, 4], [/betreuung/, 1], [/elternbeitrag|monatspauschale/, 1]],
     suche: [{ ziel: Z.betreuung, muster: [TOTAL, /elternbeitrag|monatspauschale|betreuungskosten/] }] },
@@ -106,7 +106,7 @@ export const ARTEN = [
   { id: 'zulagen', text: 'Familienzulagen', merkmale: [[/familienzulagen|kinderzulagen?/, 2], [/ausbildungszulage/, 2], [/familienausgleichskasse|ausgleichskasse/, 2], [/verfugung|entscheid|bestatigung/, 1]],
     monate: 1,
     suche: [{ ziel: Z.zulage, muster: [/kinderzulage|ausbildungszulage|familienzulage/], alle: true, nicht: /\btotal|gesetz/ }] },
-  { id: 'taggeld', text: 'Taggeld oder Rente', merkmale: [[/taggeldabrechnung|arbeitslosenkasse|rentenverfugung|invalidenrente|krankentaggeld/, 4], [/taggeld/, 1], [/\bauszahlung/, 1]],
+  { id: 'taggeld', text: 'Taggeld oder Rente', merkmale: [[/taggeldabrechnung|arbeitslosenkasse|rentenverfugung|invalidenrente|krankentaggeld/, 4], [/vers(?:icherter|\.) ?verdienst|kontrollierte tage/, 4], [/taggeld/, 1], [/\bauszahlung/, 1]],
     monate: 1,
     suche: [{ ziel: Z.ersatz, muster: [/netto.*|auszahlung/, /monatliche rente|invalidenrente|\brente\b/] }],
     hinweis: 'Taggelder schwanken je nach Zahl der Arbeitstage. Durchschnitt mehrerer Monate prüfen.' },
@@ -116,8 +116,10 @@ export const artVon = (id) => ARTEN.find((a) => a.id === id);
 export function erkenneArt(zeilen) {
   const text = norm(zeilen.map((z) => z.text).join('\n'));
   const kopf = norm(zeilen.slice(0, Math.max(6, Math.ceil(zeilen.length / 4))).map((z) => z.text).join('\n'));
-  // Hauptmerkmale zählen nur im Kopf voll: «Lohnausweis» in einer Beilagenliste macht noch keinen
-  const punkte = ARTEN.map((a) => ({ a, p: a.merkmale.reduce((n, [re, g]) => n + (re.test(kopf) ? g : re.test(text) ? Math.min(1, g) : 0), 0) }))
+  // Titel stehen in Briefen oft erst unter der Anschrift: kurze Zellen, die mit dem Merkmal beginnen
+  const titel = zeilen.flatMap((z) => zellen(z)).map((c) => norm(c.text)).filter((c) => c.length < 40);
+  // Hauptmerkmale zählen nur im Kopf oder als Titel voll: «Lohnausweis» in einer Beilagenliste macht noch keinen
+  const punkte = ARTEN.map((a) => ({ a, p: a.merkmale.reduce((n, [re, g]) => n + (re.test(kopf) || (g >= 4 && titel.some((c) => c.search(re) === 0)) ? g : re.test(text) ? Math.min(1, g) : 0), 0) }))
     .sort((x, y) => y.p - x.p);
   return punkte[0].p >= 3 && punkte[0].p > punkte[1].p ? punkte[0].a.id : null;
 }
@@ -152,7 +154,7 @@ export function bildeBelege(seiten) {
   }
   for (const b of belege) {
     const erste = seiten.find((s) => s.nr === b.seiten[0]);
-    const m = /\b(kb|bb|gb|act|beilage|beleg|beil\.)[ .:]*(?:nr\.? ?)?(\d{1,3})\b/i.exec(erste.zeilen.slice(0, 4).concat(erste.zeilen.slice(-2)).map((z) => z.text).join('\n'));
+    const m = /(?<![\w.@])(KB|BB|GB|[Aa]ct|[Bb]eilage|BEILAGE|[Bb]eleg|BELEG|[Bb]eil\.)[ .:]*(?:[Nn]r\.? ?)?(\d{1,3})(?![\w@]|\.\w)/.exec(erste.zeilen.slice(0, 4).concat(erste.zeilen.slice(-2)).map((z) => z.text).join('\n'));
     if (m) b.nr = `${m[1].length <= 2 ? m[1].toUpperCase() : m[1]} ${m[2]}`;
   }
   return belege;
@@ -168,13 +170,29 @@ function fund(seite, zeile, b) {
   return { seite: seite.nr, ...kasten(zeile, b.von, b.bis), zeile: zeile.text.trim(), unsicher: scores.some((s) => s < 0.9) };
 }
 
+// Zellen einer Zeile (durch breite Lücken getrennt) mit ihrer Lage
+function zellen(zeile) {
+  return [...zeile.text.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ von: m.index, bis: m.index + m[0].length, text: m[0], ...kasten(zeile, m.index, m.index + m[0].length) }));
+}
+// Formulare setzen den Betrag unter die Bezeichnung: gesucht ist der Betrag in derselben Spalte
+function inSpalte(zeile, von, unten, kandidaten) {
+  const alle = zellen(zeile);
+  if (alle.length < 2) return kandidaten;
+  const i = alle.findLastIndex((c) => c.von <= von);
+  const rechts = alle[i + 1]?.x ?? Infinity;
+  return kandidaten.filter((b) => {
+    const k = kasten(unten, b.von, b.bis);
+    return k.x + k.w > alle[i].x - 3 && k.x < rechts - 3;
+  });
+}
+
 // Betrag zur Bezeichnung: rechts in derselben Zeile, sonst in den zwei Zeilen darunter ohne eigene Bezeichnung
 function betragZu(zeilen, i, re, ganze) {
   const m = re.exec(norm(zeilen[i].text));
   const rechts = betraege(zeilen[i].text, ganze).filter((b) => !b.minus && b.von >= (m?.index ?? 0));
   if (rechts.length) return { i, b: rechts.at(-1), mehrere: rechts.length > 1, daneben: false };
   for (let j = i + 1; j <= i + 2 && j < zeilen.length; j += 1) {
-    const b = betraege(zeilen[j].text, ganze).filter((x) => !x.minus);
+    const b = inSpalte(zeilen[i], m?.index ?? 0, zeilen[j], betraege(zeilen[j].text, ganze).filter((x) => !x.minus));
     if (b.length) return /[a-z]{4}/.test(norm(zeilen[j].text)) ? null : { i: j, b: b.at(-1), mehrere: b.length > 1, daneben: true };
   }
   return null;
@@ -191,7 +209,7 @@ function treffer(seiten, suche, ganze) {
         if (x) out.push({ ...x, seite: s, zeile: s.zeilen[x.i], bezeichnung: z, ort: i, rang });
       });
     }
-    if (out.length) return suche.alle ? out : [out.find((x) => TOTAL.test(norm(x.bezeichnung.text))) ?? out[0]];
+    if (out.length) return suche.alle ? out : [(suche.vorzug && out.find((x) => suche.vorzug.test(norm(x.bezeichnung.text)))) ?? out.find((x) => TOTAL.test(norm(x.bezeichnung.text))) ?? out[0]];
   }
   return [];
 }
@@ -203,9 +221,18 @@ function personZu(t, personen) {
     const p = personenIn(text, personen);
     if (p.length === 1) return { id: p[0], unbekannt: false };
     if (p.length > 1) return null;
-    if (/versicherte person|versicherte[rn]?:|\bkind:/.test(norm(text))) return { id: '', unbekannt: true };
+    if (/versicherte person|versicherte[rn]?:|versicherten-? ?n(?:r|ummer)|\bkind:/.test(norm(text))) return { id: '', unbekannt: true };
   }
   return null;
+}
+
+// Anschrift «Herr/Frau», darunter ein Name, der im Fall nicht vorkommt
+function fremdeAnschrift(seite, personen) {
+  return seite.zeilen.some((z, i) => {
+    const anrede = zellen(z).find((c) => /^(herrn?|frau)$/.test(norm(c.text)));
+    const name = anrede && seite.zeilen[i + 1] && zellen(seite.zeilen[i + 1]).find((c) => Math.abs(c.x - anrede.x) < 8);
+    return name && !personenIn(name.text, personen).length;
+  });
 }
 
 // beleg: { art, seiten: [nr] }, alle Seiten, personen, einreicher: Id des Elternteils
@@ -222,7 +249,7 @@ export function schlageVor(beleg, alleSeiten, personen, einreicher = '') {
       let person = personZu(t, erlaubt);
       if (!person) {
         const imBeleg = [...new Set(seiten.flatMap((s) => s.zeilen.flatMap((z) => personenIn(z.text, erlaubt))))];
-        person = { id: imBeleg.length === 1 ? imBeleg[0] : '' };
+        person = { id: imBeleg.length === 1 ? imBeleg[0] : '', unbekannt: !imBeleg.length && fremdeAnschrift(seiten[0], personen) };
         if (imBeleg.length > 1) hinweise.push('Mehrere Personen im Beleg.');
       }
       if (!person.id) {
@@ -268,6 +295,34 @@ export function schlageVor(beleg, alleSeiten, personen, einreicher = '') {
       out[0].pruefen = true;
     }
   }
+  // Police nur für eine Versicherungsart und eine Person: das Gesamttotal berücksichtigt auch die Rabatte
+  if (art.id === 'krankenkasse') {
+    const titel = seiten[0].zeilen.map((z) => /^police (grund|zusatz)versicherung/.exec(norm(z.text.trim()))?.[1]).find(Boolean);
+    const total = titel && treffer(seiten, { muster: [/gesamttotal/] }, false)[0];
+    const imBeleg = [...new Set(seiten.flatMap((s) => s.zeilen.filter((z) => /versicherten-? ?n(?:r|ummer)/.test(norm(z.text))).map((z) => personenIn(z.text, personen).join())))];
+    if (total && imBeleg.length === 1) {
+      const ziel = titel === 'grund' ? Z.kvg : Z.vvg;
+      const id = imBeleg[0].includes(',') ? '' : imBeleg[0];
+      out.splice(0, out.length, {
+        ziel, person: id, rappen: total.b.rappen, monate: rhythmus(total.zeile.text) ?? 1, funde: [fund(total.seite, total.zeile, total.b)],
+        pruefen: !id, hinweise: id ? [] : ['Die Person im Beleg ist im Fall nicht erfasst.'],
+      });
+    }
+  }
   if (art.id === 'krankenkasse' && /verbilligung/.test(norm(ganzerText))) for (const v of out) if (v.ziel === Z.kvg) v.hinweise.push('Im Beleg ist eine Prämienverbilligung erwähnt.');
-  return out.map((v) => ({ ...v, hinweise: art.hinweis ? [...v.hinweise, art.hinweis] : v.hinweise, betrag: formel(v.rappen, v.monate) }));
+  // Zulagen im Lohnbeleg beziffern: Sie sind vom Nettolohn abzuziehen
+  let hinweis = art.hinweis;
+  if (['lohnausweis', 'lohnabrechnung'].includes(art.id)) {
+    const zulagen = seiten.flatMap((s) => s.zeilen).filter((z) => {
+      // nur Tabellenzeilen: kurze Bezeichnung, Betrag in einer späteren Spalte
+      const c = zellen(z);
+      const i = c.findIndex((x) => (x.text.length < 45 ? /kinderzulage|ausbildungszulage|familienzulage/ : /(?:kinder|ausbildungs|familien)zulagen?$/).test(norm(x.text)));
+      return i >= 0 && c.slice(i + 1).some((x) => betraege(x.text, art.ganze).length);
+    }).map((z) => betraege(z.text, art.ganze).filter((b) => !b.minus).at(-1)?.rappen).filter(Boolean);
+    if (zulagen.length) {
+      hinweis = `Enthält Familienzulagen von Fr. ${franken(zulagen.reduce((a, b) => a + b, 0))}. Sie gehören zum Einkommen der Kinder und sind hier abzuziehen.`;
+      for (const v of out) v.pruefen = true;
+    }
+  }
+  return out.map((v) => ({ ...v, hinweise: hinweis ? [...v.hinweise, hinweis] : v.hinweise, betrag: formel(v.rappen, v.monate) }));
 }

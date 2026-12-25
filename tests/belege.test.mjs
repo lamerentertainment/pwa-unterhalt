@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { zuZeilen, kasten } from '../src/belege/zeilen.js';
-import { betraege, bildeBelege, erkenneArt, formel, monateZwischen, personenIn, rhythmus, schlageVor } from '../src/belege/regeln.js';
+import { betraege, bildeBelege, erkenneArt, formel, monateZwischen, personenIn, rhythmus, schlageVor, ZIELE } from '../src/belege/regeln.js';
 import { bisher, personenVon, uebernimm } from '../src/belege/uebernahme.js';
 import { betrag, leeresFormular } from '../src/ui/formular.js';
 import { musterfall } from '../src/ui/beispiel.js';
@@ -114,4 +114,62 @@ test('Übernahme ins Formular', () => {
   assert.equal(f.eltern[1].bedarf.at(-1).text, 'Parkplatz');
   assert.equal(f.eltern[1].bedarf.at(-1).art, '');
   assert.throws(() => uebernimm(leeresFormular(), { ...v, person: '', phase }), /Person/);
+});
+
+// Erkenntnisse aus veröffentlichten Mustern (Helsana, Comparis, Kilchberg, WEKA); Texte und Zahlen hier frei nachgestellt
+test('Formular: Betrag unter der Bezeichnung, in der richtigen Spalte', () => {
+  const st = (text, x, y) => ({ text, x, y, w: 90, h: 10 });
+  const s = [{ nr: 1, zeilen: zuZeilen([
+    st('Mietvertrag für Wohnräume', 40, 10), st('Muster, Sandra', 40, 30),
+    st('Nettomietzins, CHF', 40, 60), st('Einstellhallenplatz, CHF', 215, 60), st("1'540.00", 40, 75), st('120.00', 215, 75),
+    st('Nebenkosten Akonto, CHF', 40, 100), st('Total Bruttomietzins, CHF', 388, 100), st('230.00', 40, 115), st("1'890.00", 388, 115),
+  ]) }];
+  const [v] = schlageVor(bildeBelege(s)[0], s, PERSONEN, 'e1');
+  assert.deepEqual([v.person, v.betrag], ['e2', '1890']);
+});
+
+test('Police einer Person: Gesamttotal mit Rabatten statt Summe der Produkte', () => {
+  assert.deepEqual(kurz('Police Zusatzversicherung\nSandra Muster, Versicherten-Nr. 123\nSpitalzusatzversicherung | 40.00\nFamilienrabatt zu Ihren Gunsten | 2.00\nIhr Gesamtrabatt VVG beträgt CHF 2.00\nGesamttotal pro Monat | 38.00', 'e1'), [['e2', 'Zusatzversicherung (VVG)', '38', false]]);
+});
+
+test('Prämienübersicht: je Person Grund- und Zusatzversicherung', () => {
+  assert.deepEqual(kurz('Prämienübersicht\nMartin Muster, Versicherten-Nr. 1\nGrundversicherung | 425.35\nZusatzversicherung | 49.10\nSandra Muster, Versicherten-Nr. 2\nGrundversicherung | 484.05\nZusatzversicherung | 60.80').map((x) => x.slice(0, 3)),
+    [['e1', 'Krankenkasse (KVG)', '425.35'], ['e2', 'Krankenkasse (KVG)', '484.05'], ['e1', 'Zusatzversicherung (VVG)', '49.10'], ['e2', 'Zusatzversicherung (VVG)', '60.80']]);
+});
+
+test('Fremde Personen werden nie der einreichenden Partei zugeordnet', () => {
+  assert.equal(kurz('Leistungsabrechnung\nAntonia Muster, Versicherten Nr. 5\nTotal zu Ihren Lasten | 173.50\nSandra Muster, Versicherten Nr. 6\nzu Ihren Gunsten | 20.00')[0][0], '');
+  assert.equal(kurz("Lohnabrechnung März 2026\nFirma AG | Frau\nWeg 1 | Anna Fremd\nNettolohn | 4'845.85")[0][0], '');
+});
+
+test('Zulagen im Lohnbeleg werden beziffert', () => {
+  const s = [seite(1, "Lohnabrechnung März 2026\nSandra Muster\nDazu kommt die Kinderzulage, zusätzlich sind CHF 154.15 Spesen zu zahlen\nKinderzulagen | 200.00\nAusbildungszulagen | 250.00\nNettolohn | 4'845.85")];
+  const [v] = schlageVor(bildeBelege(s)[0], s, PERSONEN, 'e2');
+  assert.ok(v.pruefen && v.hinweise.some((h) => h.includes('Fr. 450.')));
+});
+
+test('Steuerrechnung: geschuldete, nicht einfache Steuer; Belegnummer nicht aus der E-Mail-Adresse', () => {
+  assert.equal(kurz("Gemeindesteueramt\nSchlussrechnung Staats- und Gemeindesteuern\nSandra Muster\nTotal einf. Staatssteuer | 5'213.00\nGeschuldete Steuern | 8'990.35\nSaldo | 0.00")[0][2], '8990.35/12');
+  assert.equal(bildeBelege([seite(1, 'kb3.stadt@kasse.ch\nPolice\nKrankenversicherung KVG | 1.00')])[0].nr, '');
+});
+
+test('Übersicht und Police mit demselben Betrag zählen nur einmal', () => {
+  const f = leeresFormular();
+  const id = f.eltern[0].id;
+  const ziel = ZIELE.kvg;
+  for (const beleg of ['S. 7', 'S. 8']) uebernimm(f, { person: id, ziel, betrag: '484.05', phase: f.phasen[0].id, beleg });
+  const posten = f.eltern[0][ziel.feld].filter((x) => x.beleg);
+  assert.deepEqual([posten.length, posten[0].betraege[f.phasen[0].id], posten[0].beleg], [1, '484.05', 'S. 7; S. 8']);
+});
+
+test('Titel unterhalb der Anschrift; ein Beilagenverzeichnis ist kein Beleg', () => {
+  const brief = 'Musterkasse\nTeam Muster\n041 000 00 00\nRechnung Nr. 5\nSandra Muster\nWeg 1\nStadt\n16. Dezember 2025';
+  assert.equal(erkenneArt(seite(1, `${brief}\nLeistungsabrechnung\nTotal zu Ihren Lasten | 20.00\nGrundversicherung Franchise | 300.00\nZusatzversicherung | 1.00`).zeilen), 'gesundheit');
+  assert.equal(erkenneArt(seite(1, 'Klageantwort\nBeilagenverzeichnis\n1\n2\n3\n4\nLohnausweis\nMietvertrag\nSteuerrechnung').zeilen), null);
+});
+
+test('Taggeldabrechnung mit Kinderzulagen; Lohnausweis mit langer dreisprachiger Bezeichnung', () => {
+  assert.equal(erkenneArt(seite(1, "Abrechnung\nHerr\nMuster Georg\nVers. Verdienst\nTaggeld | 189.85\nEntschädigung | 2'126.30\nKinderzulagen | 116.60\nAHV | 109.50\nNetto | 2'055.45\nAuszahlung | 2'055.45").zeilen), 'taggeld');
+  const s = [seite(1, 'Lohnausweis\nSandra Muster\n7. Autres prestations – Altre prestazioni Familienzulagen | 2580\n11. Nettolohn | 48080')];
+  assert.ok(schlageVor(bildeBelege(s)[0], s, PERSONEN, 'e2')[0].hinweise.some((h) => h.includes('Fr. 2580.')));
 });
