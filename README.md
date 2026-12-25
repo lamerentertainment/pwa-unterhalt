@@ -21,6 +21,7 @@ npm run build && firebase deploy --only hosting:app   # https://pwa-unterhalt.we
 - `src/ui/formular.js` Formular und Übersetzung in einen Fall; `src/ui/faelle.js` Speicherung im Browser, Export, Import
 - `src/ui/sprung.js` Klick im Text führt zur Eingabe und zur Belegseite (`docs/texte.md`)
 - `src/components/`, `src/App.vue` Oberfläche (Vue)
+- `src/components/AnleitungTeil.vue` Kurzanleitung und Erklärung zur lokalen Verarbeitung (https://pwa-unterhalt.web.app/#anleitung)
 - `src/belege/` Belegimport: Texterkennung, Regeln, Übernahme
 - `src/steuern/` Steuerschätzung Kanton Luzern und Bund; `src/ui/steuern.js` Übernahme in den Bedarf
 - `public/sw.js` Offline-Speicher: nach dem ersten Laden kommt alles aus dem Browser; die CSP lässt keine fremden Server zu

@@ -8,6 +8,7 @@ import BelegeTeil from './components/BelegeTeil.vue';
 import SeitenAnsicht from './components/SeitenAnsicht.vue';
 import VorschauTeil from './components/VorschauTeil.vue';
 import HerkunftLeiste from './components/HerkunftLeiste.vue';
+import AnleitungTeil from './components/AnleitungTeil.vue';
 import LoeschKnopf from './components/LoeschKnopf.vue';
 import { importierePdfs, pdfsFuerExport, raeumePdfs } from './ui/pdfs.js';
 import { dossiersVon, leeresFormular, lesbar, namenVon, zuFall } from './ui/formular.js';
@@ -211,6 +212,7 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
           </div>
         </details>
         <input ref="datei" type="file" accept=".json,application/json" class="hidden" @change="importiere" />
+        <AnleitungTeil />
         <span role="status" class="text-sm">{{ meldung }}</span>
         <button v-if="neueFassung" type="button" class="btn btn-sm ml-auto" @click="sichern(); aktiviereNeueFassung()">Neue Fassung laden</button>
         <span class="text-xs text-base-content/70" :class="{ 'ml-auto': !neueFassung }">{{ OFFLINE[offlineStatus] }}</span>
