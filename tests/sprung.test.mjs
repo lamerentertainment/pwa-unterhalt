@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beispiel, musterfall } from '../src/ui/beispiel.js';
+import { musterfall } from '../src/ui/beispiel.js';
+import { aargau } from './faelle/ag-formular.mjs';
 import { dossiersVon, entferneDossier, leeresFormular, zuFall } from '../src/ui/formular.js';
 import { vonBase64 } from '../src/belege/speicher.js';
 import { ergaenze, exportInhalt, leseImport } from '../src/ui/faelle.js';
@@ -20,18 +21,18 @@ const alleBloecke = (t) => [...t.erwaegungen.slice(1).flatMap((a) => [...a.bloec
 const quellen = (b) => [b.quelle, ...(b.stellen ?? []).map((s) => s.quelle), ...(b.tabelle?.zeilen ?? []).map((z) => z.quelle)].filter(Boolean);
 
 test('Jede Quelle im Text führt zu einer Eingabe', () => {
-  const alternierend = beispiel();
+  const alternierend = aargau();
   alternierend.anpassungen = [];
   for (const k of alternierend.kinder) {
     k.obhut = { [alternierend.phasen[0].id]: 'alternierend' };
     for (const x of k.bedarf) if (x.art !== 'grundbetrag') x.bei = 'e2';
   }
-  const scheidung = beispiel();
+  const scheidung = aargau();
   Object.assign(scheidung, { verfahren: 'scheidung' });
   scheidung.kinder[0].geboren = '2006-01-01';
   scheidung.kinder[0].bedarf[0].betraege = { [scheidung.phasen[0].id]: '1200' };
   scheidung.anpassungen = scheidung.anpassungen.filter((a) => a.kind !== scheidung.kinder[0].id);
-  for (const f of [beispiel(), alternierend, scheidung]) {
+  for (const f of [aargau(), alternierend, scheidung]) {
     const t = text(f);
     const keys = [...alleBloecke(t).flatMap(quellen), t.quellen.ueberschuss, ...Object.values(t.quellen.beitrag), ...Object.values(t.quellen.offen)];
     assert.ok(keys.length > 60);
@@ -44,7 +45,7 @@ test('Jede Quelle im Text führt zu einer Eingabe', () => {
 });
 
 test('Zeile im Bedarf führt zum Posten, Betrag im Dispositiv zu Kind und Eltern', () => {
-  const f = beispiel();
+  const f = aargau();
   const t = text(f);
   const wohnen = f.eltern[0].bedarf.find((x) => x.art === 'wohnkosten');
   const zeile = t.erwaegungen.find((a) => a.titel === 'Bedarf').unter[0].bloecke[1].tabelle.zeilen.find((z) => z.text === wohnen.text);
@@ -55,7 +56,7 @@ test('Zeile im Bedarf führt zum Posten, Betrag im Dispositiv zu Kind und Eltern
 });
 
 test('Quellen erscheinen nur in der Vorschau, nicht in der Kopie für Word', () => {
-  const f = beispiel();
+  const f = aargau();
   f.eltern[0].einkommen[0].text = 'Lohn <b>"A"</b>';
   const t = text(f);
   assert.doesNotMatch(erwaegungenHtml(t.erwaegungen) + dispositivHtml(t.dispositiv), /data-|tabindex|<span/);
@@ -68,7 +69,7 @@ test('Quellen erscheinen nur in der Vorschau, nicht in der Kopie für Word', () 
 });
 
 test('Mehrere Einkommensposten: jeder Teil des Satzes führt zu seinem Posten', () => {
-  const f = beispiel();
+  const f = aargau();
   f.eltern[0].einkommen.push({ ...structuredClone(f.eltern[0].einkommen[0]), id: 'pneu', text: 'Bonus' });
   const h = erwaegungenHtml(text(f).erwaegungen, '1', true);
   assert.match(h, /<span data-quelle="posten\/pneu"[^>]*>Bonus Fr\./);
@@ -113,7 +114,7 @@ test('Zitat: Akten- und Belegnummer, nachträglich geändert, Handeingaben bleib
   assert.equal(zitat({ nr: 'KB 4', seite: 3 }), 'KB 4');
   assert.equal(zitat({ nr: 'kläg.Bel. 4', seite: 9, blatt: 2 }), 'kläg.Bel. 4 S. 2');
   assert.equal(zitat({ akte: ' act. 12 ', seite: 3 }), 'act. 12 S. 3');
-  const f = beispiel();
+  const f = aargau();
   const phase = f.phasen[0].id;
   f.dossiers = [{ id: 'abc', datei: 'd.pdf', akte: '' }];
   const auf = (person, ziel, seite) => uebernimm(f, {

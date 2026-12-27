@@ -15,9 +15,10 @@ import { dossiersVon, leeresFormular, lesbar, namenVon, zuFall } from './ui/form
 import { dateiname, ergaenze, exportInhalt, istLeer, ladeEntwurf, ladeFaelle, leseImport, loescheFall, sichereEntwurf, speichereFall } from './ui/faelle.js';
 import { istUebernommen, schaetze, uebernimmSteuern, weichtAb } from './ui/steuern.js';
 import { beispiel, musterfall } from './ui/beispiel.js';
+import { MUSTERDOSSIER } from './ui/musterbelege.js';
 import { sprung, vergiss, zeige, zieleVon } from './ui/sprung.js';
 import { KUERZEL } from './belege/nummern.js';
-import { aendereKuerzel, leere, lies, schliesseDokumente, z as belege } from './belege/zustand.js';
+import { aendereKuerzel, leere, lies, schliesseDokumente } from './belege/zustand.js';
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
 import { aktiviereNeueFassung, neueFassung, offlineStatus, starteOffline } from './ui/offline.js';
 
@@ -124,7 +125,7 @@ function speichern() {
 function wechsle(formular, id = null) {
   if (!gespeichert.value && stand.value !== basis && !istLeer(form.value)) {
     speichern();
-    if (speicherFehler.value) return;
+    if (speicherFehler.value) return false;
   }
   form.value = ergaenze(JSON.parse(JSON.stringify(formular)));
   basis = stand.value;
@@ -135,15 +136,21 @@ function wechsle(formular, id = null) {
   vergiss();
   raeumeAuf();
   zu();
+  return true;
 }
-async function musterdossier() {
-  if (istLeer(form.value)) {
-    wechsle(musterfall());
-    teil.value = 'belege';
+// Ausgefülltes Beispiel oder leerer Musterfall, beide mit dem Musterdossier
+async function oeffneMuster(formular, start) {
+  if (!wechsle(formular)) return;
+  teil.value = start;
+  const geoeffnet = form.value;
+  try {
+    const r = await fetch('/beispiel/musterdossier.pdf');
+    if (!r.ok) throw new Error();
+    const daten = await r.arrayBuffer();
+    if (form.value === geoeffnet) await lies(MUSTERDOSSIER.datei, daten, geoeffnet);
+  } catch {
+    melde('Das Musterdossier lässt sich nicht laden.', 12000);
   }
-  belege.einreicher = 'e2';
-  const r = await fetch('/beispiel/musterdossier.pdf');
-  await lies('Musterdossier', await r.arrayBuffer(), form.value);
 }
 function entferne(id) {
   loescheFall(id);
@@ -199,7 +206,7 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
           <div class="dropdown-content z-10 mt-1 w-80 max-w-[90vw] rounded-box border border-base-300 bg-base-100 p-2 text-sm shadow-lg">
             <div class="flex flex-wrap gap-1">
               <button type="button" class="btn btn-ghost btn-sm" @click="wechsle(leeresFormular())">Neuer Fall</button>
-              <button type="button" class="btn btn-ghost btn-sm" @click="wechsle(beispiel())">Beispiel</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="oeffneMuster(beispiel(), 'fall')">Beispiel</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportiere(true)">Exportieren</button>
               <button v-if="dossiersVon(form).length" type="button" class="btn btn-ghost btn-sm" @click="exportiere(false)">Exportieren ohne PDF</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="datei.click()">Importieren</button>
@@ -226,7 +233,7 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
           <button v-for="t in teile" :key="t.id" type="button" class="btn btn-sm" :class="teil === t.id ? 'btn-neutral' : 'btn-ghost font-normal'" :aria-current="teil === t.id ? 'page' : undefined" @click="vergiss(); teil = t.id">{{ t.text }}</button>
         </nav>
         <FallTeil v-if="teil === 'fall'" :form="form" />
-        <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="musterdossier" @entfernt="raeumeAuf" />
+        <BelegeTeil v-else-if="teil === 'belege'" :form="form" @muster="oeffneMuster(musterfall(), 'belege')" @entfernt="raeumeAuf" />
         <SteuernTeil v-else-if="teil === 'steuern'" :form="form" :steuern="steuern" :abweichend="steuernAbweichend" :bereit="Boolean(ergebnis.fall)" @uebernehmen="uebernehmeSteuern" />
         <ErmessenTeil v-else-if="teil === 'ermessen'" :form="form" />
         <PersonTeil v-else-if="person" :key="person.id" :form="form" :person="person" />

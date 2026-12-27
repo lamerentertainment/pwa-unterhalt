@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { betrag, fuegePhaseEin, grundbetragStandard, leeresFormular, loescheKind, loeschePhase, neuePosition, neuesKind, phasenVorschlaege, wertAm, zuFall } from '../src/ui/formular.js';
 import { ergaenze, exportInhalt, ladeEntwurf, ladeFaelle, leseImport, loescheFall, sichereEntwurf, speichereFall } from '../src/ui/faelle.js';
-import { beispiel } from '../src/ui/beispiel.js';
+import { aargau } from './faelle/ag-formular.mjs';
 import { berechneFall } from '../src/fall.js';
 import { erstelleUnterhaltstext } from '../src/texte/unterhaltstext.js';
 import { fr } from '../src/rechnen/geld.js';
@@ -14,9 +14,9 @@ const beitraege = (f) => {
 };
 const ENTSCHEID = [[1010, 845, 3700], [1210, 1040, 3735], [1305, 1360, 3210]];
 
-test('Beispiel ergibt über das Formular die Beiträge des Aargauer Entscheids', () => {
-  assert.deepEqual(beitraege(beispiel()), ENTSCHEID);
-  const t = erstelleUnterhaltstext(zuFall(beispiel()).fall);
+test('Aargauer Fall ergibt über das Formular die Beiträge des Aargauer Entscheids', () => {
+  assert.deepEqual(beitraege(aargau()), ENTSCHEID);
+  const t = erstelleUnterhaltstext(zuFall(aargau()).fall);
   assert.ok(JSON.stringify(t.erwaegungen).includes("Fr. 1'390.-- abzüglich Wohnkostenanteil der Kinder von Fr. 500.--"));
 });
 
@@ -36,7 +36,7 @@ test('Leeres Feld übernimmt die vorherige Phase, 0 beendet', () => {
 });
 
 test('Phase einfügen ändert nichts am Ergebnis, löschen erhält die Werte der folgenden', () => {
-  const f = beispiel();
+  const f = aargau();
   fuegePhaseEin(f, '2026-03-01', 'Test');
   const b = beitraege(f);
   assert.deepEqual(b[1], b[2]);
@@ -50,7 +50,7 @@ test('Phase einfügen ändert nichts am Ergebnis, löschen erhält die Werte der
 });
 
 test('Standard-Grundbeträge nach Obhut, Alter und Wohnform', () => {
-  const f = beispiel();
+  const f = aargau();
   const [v, m] = f.eltern;
   assert.equal(grundbetragStandard(f, v, 0), fr(1200));
   assert.equal(grundbetragStandard(f, m, 0), fr(1350));
@@ -61,7 +61,7 @@ test('Standard-Grundbeträge nach Obhut, Alter und Wohnform', () => {
 });
 
 test('Alternierende Obhut teilt den Grundbetrag und verlangt den Ort der Kosten', () => {
-  const f = beispiel();
+  const f = aargau();
   const k = f.kinder[0];
   k.obhut = { [f.phasen[0].id]: 'alternierend' };
   k.anteilE1 = { [f.phasen[0].id]: '40' };
@@ -74,7 +74,7 @@ test('Alternierende Obhut teilt den Grundbetrag und verlangt den Ort der Kosten'
 });
 
 test('Wohnkostenanteile in beiden Haushalten mindern die jeweiligen Wohnkosten', () => {
-  const f = beispiel();
+  const f = aargau();
   const id = f.phasen[0].id;
   const k = f.kinder[0];
   k.obhut = { [id]: 'alternierend' };
@@ -88,7 +88,7 @@ test('Wohnkostenanteile in beiden Haushalten mindern die jeweiligen Wohnkosten',
 });
 
 test('Volljährigkeit folgt aus dem Geburtsdatum', () => {
-  const f = beispiel();
+  const f = aargau();
   f.kinder[0].geboren = '2008-01-15';
   assert.ok(zuFall(f).fehler.some((x) => x.ort.startsWith('C., Grundbetrag')));
   f.kinder[0].bedarf[0].betraege = { [f.phasen[0].id]: '1200' };
@@ -101,16 +101,16 @@ test('Fehler nennen den Ort', () => {
   const f = leeresFormular();
   const orte = zuFall(f).fehler.map((x) => x.ort);
   assert.ok(orte.includes('Phasen') && orte.includes('Kind 1'));
-  const b = beispiel();
+  const b = aargau();
   b.eltern[0].bedarf[1].betraege[b.phasen[0].id] = 'zwei';
   assert.deepEqual(zuFall(b).fehler[0], { ort: 'Kläger, Wohnkosten, Phase 1', text: '«zwei» ist kein gültiger Betrag.' });
-  const w = beispiel();
+  const w = aargau();
   w.eltern[1].bedarf[1].betraege[w.phasen[0].id] = '400';
   assert.ok(zuFall(w).fehler.some((x) => /übersteigt/.test(x.text)));
 });
 
 test('Phasenvorschläge ohne bereits erfasste Grenzen und nach dem Ende', () => {
-  const f = beispiel();
+  const f = aargau();
   const v = phasenVorschlaege(f);
   assert.ok(!v.some((p) => p.ab === '2026-06-01'));
   assert.ok(v.some((p) => p.ab === '2031-05-01'));
@@ -119,7 +119,7 @@ test('Phasenvorschläge ohne bereits erfasste Grenzen und nach dem Ende', () => 
 });
 
 test('Kinder erhalten eindeutige Kennungen, Löschen entfernt Anpassungen', () => {
-  const f = beispiel();
+  const f = aargau();
   loescheKind(f, 'k1');
   assert.ok(f.anpassungen.every((a) => a.kind !== 'k1'));
   assert.equal(neuesKind(f.kinder).id, 'k3');
@@ -132,14 +132,14 @@ function speicher() {
 
 test('Speichern, Entwurf, Export und Import erhalten das Ergebnis', () => {
   const s = speicher();
-  const a = speichereFall({ formular: beispiel() }, s);
-  speichereFall({ id: a.id, formular: { ...beispiel(), name: 'Neu' } }, s);
+  const a = speichereFall({ formular: aargau() }, s);
+  speichereFall({ id: a.id, formular: { ...aargau(), name: 'Neu' } }, s);
   assert.deepEqual(ladeFaelle(s).map((x) => x.name), ['Neu']);
   loescheFall(a.id, s);
   assert.equal(ladeFaelle(s).length, 0);
-  sichereEntwurf({ id: null, formular: beispiel() }, s);
+  sichereEntwurf({ id: null, formular: aargau() }, s);
   assert.deepEqual(beitraege(ladeEntwurf(s).formular), ENTSCHEID);
-  assert.deepEqual(beitraege(leseImport(exportInhalt(beispiel())).formular), ENTSCHEID);
+  assert.deepEqual(beitraege(leseImport(exportInhalt(aargau())).formular), ENTSCHEID);
   assert.throws(() => leseImport('{}'), /nicht aus dieser App/);
   assert.throws(() => leseImport('x'), /JSON/);
 });

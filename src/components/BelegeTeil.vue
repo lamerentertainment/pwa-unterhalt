@@ -65,7 +65,7 @@ function problem(v) {
       <template v-else>
         <p v-if="z.datei && seiten.length" class="mb-2">{{ z.datei }}: {{ seiten.length }} Seiten, {{ z.belege.length }} Belege</p>
         <button type="button" class="btn btn-primary btn-sm" @click="datei.click()">{{ seiten.length ? 'Anderes PDF wählen' : 'PDF wählen' }}</button>
-        <button v-if="!seiten.length" type="button" class="btn btn-ghost btn-sm" @click="emit('muster')">Musterdossier laden</button>
+        <button v-if="!seiten.length" type="button" class="btn btn-ghost btn-sm" title="Öffnet den leeren Musterfall. Der jetzige Fall wird vorher gespeichert." @click="emit('muster')">Musterdossier laden</button>
         <p v-if="!seiten.length" class="mt-1 text-xs text-base-content/70">oder die Datei hierher ziehen</p>
       </template>
       <input ref="datei" type="file" accept="application/pdf,.pdf" class="hidden" aria-label="PDF wählen" @change="gewaehlt" />

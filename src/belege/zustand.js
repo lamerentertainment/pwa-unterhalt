@@ -2,7 +2,7 @@
 // Name, Prüfsumme und die Fundstellen der übernommenen Beträge. Vorschläge werden nicht gespeichert.
 import { reactive, shallowReactive, shallowRef } from 'vue';
 import { artVon, bildeBelege, formel, schlageVor } from './regeln.js';
-import { bisher, personenVon, uebernimm } from './uebernahme.js';
+import { bisher, personenVon, schonUebernommen, uebernimm } from './uebernahme.js';
 import { hole, legeAb, pruefsumme } from './speicher.js';
 import { blattVon, KUERZEL, kuerzelFuer, nummerText, parteiAusStempeln } from './nummern.js';
 import { akteVon, bekannteNummern, kuerzelVon, mitKuerzel, setzeBelegnummer, setzeKuerzel, zitat, zitiereNeu } from './zitat.js';
@@ -51,9 +51,15 @@ export function leere() {
   Object.assign(z, { datei: '', pdfId: '', laeuft: false, status: '', anteil: 0, fehler: '', belege: [], aktiv: null, seite: 1 });
 }
 
+// Lage als Anteil der Seite
+const anteil = (f, s) => ({ x: f.x / s.breite, y: f.y / s.hoehe, w: f.w / s.breite, h: f.h / s.hoehe });
 const einrichten = (form, v) => {
   const phase = form.phasen[0].id;
-  return { id: neueId('v'), status: 'offen', bearbeitet: false, phase, weise: 'ersetzen', ...v };
+  const neu = { id: neueId('v'), status: 'offen', bearbeitet: false, phase, weise: 'ersetzen', ...v };
+  // Beim erneuten Öffnen eines PDF: Was der Fall schon enthält, nicht noch einmal vorschlagen
+  const s = v.funde[0]?.w > 0 && seiten.value.find((x) => x.nr === v.funde[0].seite);
+  const da = s && schonUebernommen(form, v, z.pdfId, { seite: s.nr, ...anteil(v.funde[0], s) });
+  return da ? { ...neu, status: 'uebernommen', person: da.person, posten: da.posten, phase: da.phase, betrag: da.betrag || v.betrag, ziel: { ...v.ziel, text: da.text } } : neu;
 };
 // Vorschläge neu berechnen, ausser bei Belegen, die schon bearbeitet sind
 export function aktualisiere(form, nur = null) {
@@ -61,7 +67,8 @@ export function aktualisiere(form, nur = null) {
     if (nur && b !== nur) continue;
     if (!nur && b.vorschlaege.some((v) => v.bearbeitet || v.status !== 'offen')) continue;
     const behalten = nur ? b.vorschlaege.filter((v) => v.status === 'uebernommen') : [];
-    b.vorschlaege = [...behalten, ...schlageVor(b, seiten.value, personenVon(form), z.einreicher).map((v) => einrichten(form, v))];
+    const neu = schlageVor(b, seiten.value, personenVon(form), z.einreicher).map((v) => einrichten(form, v));
+    b.vorschlaege = [...behalten, ...neu.filter((v) => !behalten.some((x) => x.posten && x.posten === v.posten))];
     if (b.vorschlaege.length && z.aktiv && !alle().some((v) => v.id === z.aktiv)) z.aktiv = null;
   }
 }
@@ -98,7 +105,7 @@ export async function lies(datei, daten, form) {
     const nummern = bekannteNummern(form, id);
     z.belege = bildeBelege(r.seiten, dossier.kuerzel).map((b) => ({ ...b, ...(nummern.has(b.seiten[0]) && { nr: nummern.get(b.seiten[0]), pruefeNr: false }), vorschlaege: [] }));
     aktualisiere(form);
-    const erster = alle()[0];
+    const erster = alle().find((v) => v.status === 'offen') ?? alle()[0];
     if (erster) waehle(erster);
   } catch (e) {
     if (eigener.signal.aborted) return;
@@ -142,7 +149,7 @@ export function fundstellenVon(b, v, { pdf: id, datei, akte, belege = [b] }, all
   const blatt = blattVon(belege, b, zitatSeite);
   return (v.funde.length ? v.funde : [{ seite: b.seiten[0] }]).map((f) => {
     const s = alleSeiten.find((x) => x.nr === f.seite);
-    const lage = f.w > 0 && s ? { x: f.x / s.breite, y: f.y / s.hoehe, w: f.w / s.breite, h: f.h / s.hoehe } : { x: 0, y: 0, w: 0, h: 0 };
+    const lage = f.w > 0 && s ? anteil(f, s) : { x: 0, y: 0, w: 0, h: 0 };
     return { pdf: id, datei, seite: f.seite, phase: v.phase, ...lage, beleg: b.seiten[0], nr, zitatSeite, blatt, zitat: zitat({ akte, nr, seite: zitatSeite, blatt }) };
   });
 }
@@ -178,7 +185,7 @@ export function wechsleEinreicher(form, id) {
 }
 export function bestaetige(form, b, v) {
   const fundstellen = fundstellenVon(b, v, { pdf: z.pdfId, datei: z.datei, akte: akteVon(form, z.pdfId), belege: z.belege }, seiten.value);
-  uebernimm(form, { ...v, fundstellen, beleg: fundstellen[0].zitat, text: v.weise === 'zusaetzlich' ? `${v.ziel.text} (${b.nr.trim() || artVon(b.art)?.text || 'weiterer Beleg'})` : '' });
+  v.posten = uebernimm(form, { ...v, fundstellen, beleg: fundstellen[0].zitat, text: v.weise === 'zusaetzlich' ? `${v.ziel.text} (${b.nr.trim() || artVon(b.art)?.text || 'weiterer Beleg'})` : '' });
   v.status = 'uebernommen';
   const naechster = alle().find((x) => x.status === 'offen');
   if (naechster) waehle(naechster);

@@ -29,7 +29,8 @@ const rufe = (m, abgeben = []) => new Promise((resolve, reject) => {
   worker.postMessage({ ...m, id: nr }, abgeben);
 });
 async function lade(name) {
-  const r = await fetch(`/vendor/ocr/${name}`);
+  // no-store: Beim ersten Besuch lädt sw.js dieselbe Datei; über den HTTP-Cache bräche Chrome einen der Abrufe ab
+  const r = await fetch(`/vendor/ocr/${name}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`${name} fehlt im Speicher der App`);
   return r.arrayBuffer();
 }

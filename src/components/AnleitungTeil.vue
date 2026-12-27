@@ -18,7 +18,7 @@ onBeforeUnmount(() => removeEventListener('hashchange', pruefe));
         <form method="dialog" class="ml-auto"><button class="btn btn-sm">Schliessen</button></form>
       </div>
 
-      <p>Die App berechnet Kinder- und Ehegattenunterhalt und schreibt daraus Erwägungen und Dispositiv. Links stehen die Eingaben, rechts das Ergebnis. Zum Ausprobieren: «Belege», dann «Musterdossier laden». Alle Angaben darin sind erfunden.</p>
+      <p>Die App berechnet Kinder- und Ehegattenunterhalt und schreibt daraus Erwägungen und Dispositiv. Links stehen die Eingaben, rechts das Ergebnis. Zum Ausprobieren: «Fälle», dann «Beispiel» öffnet einen fertigen Fall mit seinen Belegen. Wer das Einlesen selbst üben will, wählt unter «Belege» «Musterdossier laden»: derselbe Fall, noch ohne Beträge. Alle Angaben sind erfunden.</p>
 
       <h3>In sechs Schritten zum Text</h3>
       <ol>

@@ -29,13 +29,20 @@ PDF → Seiten → Zeilen → Belege → Vorschläge → Bestätigung durch eine
 - Tabellen mit Spalten je Versicherung («Name | KVG | VVG») werden nicht verstanden.
 - Unbekannte Belege erhalten keinen Vorschlag. Ein Klick auf einen Betrag im PDF setzt ihn beim gewählten Vorschlag ein.
 - Das interne Sprachmodell für unklare Belege ist nicht eingebaut.
-- `public/beispiel/musterdossier.pdf` entsteht mit `scripts/musterdossier.mjs`.
+
+## Beispielfall und Musterdossier
+
+- Inhalt des Dossiers: `scripts/musterseiten.mjs` (20 Seiten, Belege beider Parteien, fünf davon als Scan). `scripts/musterdossier.mjs` erzeugt daraus `public/beispiel/musterdossier.pdf` und `src/ui/musterbelege.js` mit Prüfsumme, Beträgen und Fundstellen.
+- `src/ui/beispiel.js`: `beispiel()` ist der ausgefüllte Fall und nimmt die Beträge aus `musterbelege.js`, `musterfall()` derselbe Fall ohne Beträge. Erfunden, im Aufbau angelehnt an OGer AG ZSU.2025.372.
+- `tests/beispiel.test.mjs` prüft PDF, Fundstellen und Beträge gegeneinander.
+- Absichtlich nicht übernommen: gemeinsame Steuerrechnung (stattdessen Schätzung), Einzahlungen in die Säule 3a, Parkplätze, Restaurantquittung.
+
 
 ## Fundstellen
 
 Beim Übernehmen speichert der Posten Dateiname, Prüfsumme, Seite und Lage des Betrags im PDF (`fundstellen`).
 
-Das PDF selbst liegt unverschlüsselt in der Datenbank des Browsers (IndexedDB, `src/belege/speicher.js`), ausserhalb des Falls. Der Export enthält es als Base64, die Datei wird damit rund ein Drittel grösser als das PDF. Beim Import zählt nur, was zur Prüfsumme passt. PDFs, die weder der offene noch ein gespeicherter Fall braucht, werden gelöscht: sofort, wenn dieses Fenster sie kannte, sonst nach einem Tag (`src/ui/pdfs.js`). Vorschläge, die noch nicht übernommen sind, werden nicht gespeichert.
+Das PDF selbst liegt unverschlüsselt in der Datenbank des Browsers (IndexedDB, `src/belege/speicher.js`), ausserhalb des Falls. Der Export enthält es als Base64, die Datei wird damit rund ein Drittel grösser als das PDF. Beim Import zählt nur, was zur Prüfsumme passt. PDFs, die weder der offene noch ein gespeicherter Fall braucht, werden gelöscht: sofort, wenn dieses Fenster sie kannte, sonst nach einem Tag (`src/ui/pdfs.js`). Vorschläge, die noch nicht übernommen sind, werden nicht gespeichert. Wird ein PDF erneut geöffnet, gelten Vorschläge als übernommen, deren Stelle schon als Fundstelle im Fall steht.
 
 ## Belegnummer und Zitat
 

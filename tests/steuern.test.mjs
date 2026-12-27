@@ -5,7 +5,7 @@ import { einheitenVon, schaetzeSteuern } from '../src/steuern/schaetzung.js';
 import { istUebernommen, schaetze, uebernimmSteuern, weichtAb } from '../src/ui/steuern.js';
 import { neuePosition, neuerPosten, zuFall } from '../src/ui/formular.js';
 import { ergaenze } from '../src/ui/faelle.js';
-import { beispiel } from '../src/ui/beispiel.js';
+import { aargau } from './faelle/ag-formular.mjs';
 import { berechneFall } from '../src/fall.js';
 import { erstelleUnterhaltstext } from '../src/texte/unterhaltstext.js';
 
@@ -63,7 +63,7 @@ const rechne = (f) => {
 };
 
 test('Übernahme: Schätzung und Unterhalt passen zusammen, eine zweite Schätzung ändert nichts', () => {
-  const f = mitGemeinde(beispiel());
+  const f = mitGemeinde(aargau());
   const { fall, s } = rechne(f);
   assert.ok(s.schaetzung.every((x) => x.stabil));
   assert.ok(weichtAb(f, fall, s) && !istUebernommen(f));
@@ -89,7 +89,7 @@ test('Übernahme: Schätzung und Unterhalt passen zusammen, eine zweite Schätzu
 });
 
 test('Nur ein Elternteil geschätzt: die Steuern des anderen bleiben unverändert', () => {
-  const f = mitGemeinde(beispiel(), 'Emmen', '');
+  const f = mitGemeinde(aargau(), 'Emmen', '');
   const vorher = JSON.stringify([f.eltern[1].bedarf, f.kinder]);
   const { fall, s } = rechne(f);
   uebernimmSteuern(f, fall, s);
@@ -97,7 +97,7 @@ test('Nur ein Elternteil geschätzt: die Steuern des anderen bleiben unveränder
 });
 
 test('Alternierende Obhut: Steueranteil beim Empfänger, Tarif folgt den Alimenten', () => {
-  const f = mitGemeinde(beispiel());
+  const f = mitGemeinde(aargau());
   f.anpassungen = [];
   for (const k of f.kinder) {
     k.obhut = { [f.phasen[0].id]: 'alternierend' };
@@ -112,7 +112,7 @@ test('Alternierende Obhut: Steueranteil beim Empfänger, Tarif folgt den Aliment
 });
 
 test('Volljähriges Kind: Beitrag weder abgezogen noch versteuert, Kinderabzug beim leistungsfähigeren Elternteil', () => {
-  const f = mitGemeinde(beispiel());
+  const f = mitGemeinde(aargau());
   f.anpassungen = [];
   for (const k of f.kinder) Object.assign(k, { geboren: '2006-01-01' });
   for (const k of f.kinder) k.bedarf[0].betraege = { [f.phasen[0].id]: '1200' };
@@ -124,7 +124,7 @@ test('Volljähriges Kind: Beitrag weder abgezogen noch versteuert, Kinderabzug b
 });
 
 test('Erwerb des Kindes erhöht seinen Steueranteil nicht', () => {
-  const f = mitGemeinde(beispiel());
+  const f = mitGemeinde(aargau());
   f.kinder[0].einkommen.push({ ...neuerPosten('Lehrlingslohn'), betraege: { [f.phasen[0].id]: '300' } });
   const { s, fall } = rechne(f);
   const zulage = fall.phasen[0].kinder.k1.einkommen[0].betrag;
@@ -133,7 +133,7 @@ test('Erwerb des Kindes erhöht seinen Steueranteil nicht', () => {
 });
 
 test('Eingaben: Einheiten von Hand, unbekannte Gemeinde, Speichern, mehrere Steuerposten', () => {
-  const f = mitGemeinde(beispiel(), 'hand', 'Luzern');
+  const f = mitGemeinde(aargau(), 'hand', 'Luzern');
   assert.match(rechne(f).s.fehler, /Einheiten/);
   f.eltern[0].steuer.einheiten = '3,1';
   f.eltern[0].steuer.abzuege = { [f.phasen[0].id]: '7258' };
@@ -146,7 +146,7 @@ test('Eingaben: Einheiten von Hand, unbekannte Gemeinde, Speichern, mehrere Steu
   assert.equal(g.eltern[0].bedarf.filter((x) => x.stufe === 'steuern').length, 1);
   g.eltern[1].steuer.gemeinde = 'Zürich';
   assert.match(rechne(g).s.fehler, /Zürich/);
-  assert.equal(schaetze(beispiel(), zuFall(beispiel()).fall), null);
+  assert.equal(schaetze(aargau(), zuFall(aargau()).fall), null);
 });
 
 test('Steuern und Unterhalt finden in vielen Konstellationen einen festen Wert', () => {
@@ -154,7 +154,7 @@ test('Steuern und Unterhalt finden in vielen Konstellationen einen festen Wert',
   const offen = [];
   let festgelegt = 0;
   for (const verfahren of ['eheschutz', 'kindesunterhalt']) for (const obhut of ['e2', 'alternierend']) for (const lohn1 of [3500, 5000, 7200, 9800, 14000, 25000]) for (const lohn2 of [0, 1500, 3200, 5200, 8000]) for (const manko of ['ja', 'nein']) {
-    const f = mitGemeinde(beispiel());
+    const f = mitGemeinde(aargau());
     const p = f.phasen[0].id;
     Object.assign(f, { verfahren, ehegattenunterhalt: verfahren === 'eheschutz', anpassungen: [] });
     f.eltern[0].einkommen = [{ ...neuerPosten('Lohn'), betraege: { [p]: String(lohn1) } }];

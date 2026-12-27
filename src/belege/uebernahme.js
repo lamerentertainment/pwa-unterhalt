@@ -18,6 +18,21 @@ export function bisher(f, id, ziel, phase) {
   return x && i >= 0 ? wertAm(x.betraege, f.phasen, i) : '';
 }
 
+// Posten, in den ein Vorschlag schon übernommen wurde: seine Fundstelle liegt auf derselben Stelle des PDF.
+// fund: { seite, x, y, w, h } als Anteil der Seite
+export function schonUebernommen(f, { person: id, ziel }, pdf, fund) {
+  const trifft = (s) => s.pdf === pdf && s.seite === fund.seite && s.w > 0
+    && s.x < fund.x + fund.w && fund.x < s.x + s.w && s.y < fund.y + fund.h && fund.y < s.y + s.h;
+  for (const p of [...f.eltern, ...f.kinder]) {
+    if (id && p.id !== id) continue;
+    for (const x of p[ziel.feld]) {
+      const s = x.fundstellen.find(trifft);
+      if (s) return { person: p.id, posten: x.id, text: x.text, phase: s.phase, betrag: x.betraege[s.phase] ?? '' };
+    }
+  }
+  return null;
+}
+
 // weise: 'ersetzen' | 'zusaetzlich'
 export function uebernimm(f, { person: id, ziel, betrag, phase, beleg, weise = 'ersetzen', text = '', fundstellen = [] }) {
   const p = person(f, id);
