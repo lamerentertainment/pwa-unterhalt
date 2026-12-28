@@ -95,7 +95,7 @@ test('Zufallsfälle: Text vollständig, Tabelle stimmt mit der Rechnung überein
     const n = 1 + z(3);
     const el = (id) => ({
       einkommen: z(4) ? [{ text: 'Lohn', betrag: fr(z(12000)) }] : [],
-      bedarf: [pos('Grundbetrag', 1200, 'be'), pos('Wohnkosten', 700 + z(1500), 'be'), pos('Steuern', z(900), 'fam', { etappe: 'steuern' }), pos('Pauschale', 150, 'fam', { etappe: 'pauschale' })],
+      bedarf: [pos('Grundbetrag', 1200, 'be'), pos('Wohnkosten', 700 + z(1500), 'be'), pos('Steuern', z(900), 'fam', { etappe: 'steuern' }), pos('Pauschale', 150, 'fam', { etappe: 'pauschale' }), ...(z(2) ? [pos('Vorsorge', z(700), 'fam', { etappe: 'vorsorge' })] : [])],
       mankoBetreuungsbedingt: alt || id === 'M' ? [true, false, fr(500)][z(3)] : false,
       sparquote: z(3) ? 0 : fr(z(400)),
     });

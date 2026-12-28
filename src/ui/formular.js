@@ -33,6 +33,7 @@ export const STUFEN = [
   { id: 'steuern', text: 'familienrechtlich, Steuern', kurz: 'fam.: Steuern' },
   { id: 'pauschale', text: 'familienrechtlich, Pauschale', kurz: 'fam.: Pauschale' },
   { id: 'uebrige', text: 'familienrechtlich, übrige', kurz: 'fam.: übrige' },
+  { id: 'vorsorge', text: 'familienrechtlich, Altersvorsorge (nicht im Betreuungsunterhalt)', kurz: 'fam.: Vorsorge' },
 ];
 
 let zaehler = 0;

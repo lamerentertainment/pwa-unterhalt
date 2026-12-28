@@ -24,7 +24,7 @@ const MANKO = [{ id: 'ja', text: 'ganz betreuungsbedingt' }, { id: 'hoechstens',
   </section>
   <section v-if="!kind" class="mt-6 space-y-2" :data-ziel="`${person.id}/manko`">
     <h2 class="font-semibold">Manko und Sparquote</h2>
-    <p class="text-xs text-base-content/70">Die Angaben zum Manko wirken nur, wenn das Einkommen den eigenen Bedarf nicht deckt.</p>
+    <p class="text-xs text-base-content/70">Die Angaben zum Manko wirken nur, wenn das Einkommen den eigenen Bedarf nicht deckt. Altersvorsorge (Stufe «fam.: Vorsorge») und die Steuern auf dem Ehegattenunterhalt zählt die App nicht zum Betreuungsunterhalt.</p>
     <div v-for="(p, i) in form.phasen" :key="p.id" class="grid items-end gap-2 sm:grid-cols-4">
       <div class="text-xs">Manko{{ form.phasen.length > 1 ? `, Phase ${i + 1}` : '' }}<PhasenFeld :karte="person.betreuungsbedingt" :phasen="form.phasen" :i="i" :optionen="MANKO" :name="`${name}, Manko`" /></div>
       <div v-if="wertAm(person.betreuungsbedingt, form.phasen, i) === 'hoechstens'" class="text-xs">Höchstbetrag<PhasenFeld :karte="person.hoechstens" :phasen="form.phasen" :i="i" :name="`${name}, Höchstbetrag`" /></div>

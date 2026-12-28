@@ -15,14 +15,18 @@ export const GRUNDBETRAG = [
 ];
 
 // Aufstockung vom betreibungs- zum familienrechtlichen Existenzminimum: Reihenfolge der Etappen.
-// BGE 147 III 265 E. 7.3 nennt zuerst die Steuern, dann die Pauschale; «uebrige» ist unsere Fortsetzung.
-export const ETAPPEN = ['steuern', 'pauschale', 'uebrige'];
+// BGE 147 III 265 E. 7.3 nennt zuerst die Steuern, dann die Pauschale; «uebrige» und «vorsorge» sind unsere Fortsetzung.
+// «vorsorge» gehört nie zum Betreuungsunterhalt und steht deshalb zuletzt.
+export const ETAPPEN = ['steuern', 'pauschale', 'uebrige', 'vorsorge'];
 
 export const RUNDUNG = {
   zwischenbetrag: 5, // 5 Rappen
   beitrag: 500, // 5 Franken
   matrixAufGanzeProzent: true, // so KGer SG FS.2024.26-EZE2
 };
+
+// Unter diesem Anteil am Barunterhalt gilt das Ergebnis der Matrix als nicht brauchbar (docs/rechenregeln.md).
+export const MATRIX_MINDESTANTEIL = 0.2;
 
 // Der gültige Eintrag einer Liste mit «ab»-Daten für ein Datum (JJJJ-MM-TT).
 export function gueltig(liste, datum) {

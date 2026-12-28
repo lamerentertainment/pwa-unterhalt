@@ -3,6 +3,7 @@
 // Absätze und Zeilen tragen ihre `quelle`, siehe ausgabe.js. `quellen`: dieselben Schlüssel für die Ergebnisübersicht.
 // Was das Gericht selbst würdigen muss, erscheint als [Platzhalter] und steht in `offen`.
 import { berechneFall } from '../fall.js';
+import { betreuungsbedarf } from '../rechnen/unterhalt.js';
 import { bedarfBis, VOLL } from '../rechnen/bedarf.js';
 import { rund, summe } from '../rechnen/geld.js';
 import { RUNDUNG } from '../einstellungen.js';
@@ -168,12 +169,7 @@ export function erstelleUnterhaltstext(fall) {
     return Math.max(0, bedarfBis(k, niveau(p)) - k.einkommen);
   };
   const saldo = (p, id) => elternEin(p, id).einkommen - bedarfBis(elternEin(p, id), niveau(p));
-  const buBedarf = (p, id) => {
-    const e = elternEin(p, id);
-    const manko = Math.max(0, -saldo(p, id));
-    const b = e.mankoBetreuungsbedingt;
-    return p.eingabe.kinder.some((k) => !k.volljaehrig) ? (typeof b === 'number' ? Math.min(b, manko) : b ? manko : 0) : 0;
-  };
+  const buBedarf = (p, id) => (p.eingabe.kinder.some((k) => !k.volljaehrig) ? betreuungsbedarf(elternEin(p, id), niveau(p)) : 0);
   const ohneAnspruch = (p) => (fall.ehegattenunterhalt ? 0 : summe([A, B].filter((id) => imTopf(p, id)), (id) => Math.max(0, -saldo(p, id)) - buBedarf(p, id)));
   const buAusserhalb = (p) => summe([A, B].filter((id) => !imTopf(p, id)), (id) => buBedarf(p, id));
   const spar = (p) => (niveau(p) === 0 ? 0 : summe([A, B].filter((id) => imTopf(p, id)), (id) => elternEin(p, id).sparquote ?? 0));
@@ -201,10 +197,11 @@ export function erstelleUnterhaltstext(fall) {
     ...minder.map((id) => zeile(N[id], (p) => kindErg(p, id)?.rechnerischerUeberschussanteil ?? null)),
   ], 'Rechnerische Überschussanteile', ['ermessen/ueberschuss', ...anpassungen('ueberschussanteil'), ...topfRechnung()]);
 
+  const vorsorge = phasen.some((p) => p.eingabe.eltern.some((e) => e.bedarf.some((x) => x.etappe === 'vorsorge' && x.betrag)));
   const stufenSaetze = [];
   for (const p of phasen) {
     const anfang = eine ? 'Die Mittel reichen' : `In Phase ${p.nr} reichen die Mittel`;
-    if (p.ergebnis.stufe === 'teilweise') stufenSaetze.push(`${anfang} für das betreibungsrechtliche, nicht aber vollständig für das familienrechtliche Existenzminimum aller Beteiligten. Die Aufstockung erfolgt etappenweise, zuerst um die Steuern, danach um die Kommunikations- und Versicherungspauschale und die übrigen Positionen. Soweit die Mittel für eine Etappe nicht ausreichen, wird sie bei allen Beteiligten im gleichen Verhältnis gekürzt.`);
+    if (p.ergebnis.stufe === 'teilweise') stufenSaetze.push(`${anfang} für das betreibungsrechtliche, nicht aber vollständig für das familienrechtliche Existenzminimum aller Beteiligten. Die Aufstockung erfolgt etappenweise, zuerst um die Steuern, danach um die Kommunikations- und Versicherungspauschale und die übrigen Positionen${vorsorge ? ', zuletzt um die Altersvorsorge' : ''}. Soweit die Mittel für eine Etappe nicht ausreichen, wird sie bei allen Beteiligten im gleichen Verhältnis gekürzt.`);
     if (p.ergebnis.stufe === 'mangel') stufenSaetze.push(`${anfang} nicht aus, um das betreibungsrechtliche Existenzminimum aller Beteiligten zu decken. In der Gegenüberstellung ist deshalb ${eine ? '' : 'für diese Phase '}nur das betreibungsrechtliche Existenzminimum eingesetzt.`);
   }
 
@@ -278,7 +275,7 @@ export function erstelleUnterhaltstext(fall) {
     return out;
   };
 
-  const betreuungBloecke = [A, B].flatMap((id) => gruppen((p) => {
+  const betreuungBloecke = [A, B].flatMap((id) => [...gruppen((p) => {
     const e = elternEin(p, id);
     if (!p.eingabe.kinder.some((k) => !k.volljaehrig) || e.einkommen >= bedarfBis(e, VOLL)) return null;
     return { b: e.mankoBetreuungsbedingt ?? false, grund: p.phase.eltern[id].mankoGrund ?? '' };
@@ -289,7 +286,17 @@ export function erstelleUnterhaltstext(fall) {
       : typeof x.b === 'number' ? `ist im Umfang von höchstens ${F(x.b)} auf die Kinderbetreuung zurückzuführen.`
         : 'ist auf die Kinderbetreuung zurückzuführen und als Betreuungsunterhalt zu berücksichtigen.';
     return satz(`${P[id].Nom} kann ${P[id].sein} familienrechtliches Existenzminimum ${wo ? `${wo} ` : ''}nicht selbst decken. ${grund} Das Manko ${folge}`, [`${id}/manko`, ...mittel(id)], l);
-  }));
+  }),
+  // Was vom Manko nicht zum Betreuungsunterhalt gehört
+  ...gruppen((p) => {
+    const x = p.ergebnis.eltern[id].ausgeschieden;
+    return x.vorsorge || x.steuern ? x : null;
+  }).map(({ x, phasen: l }) => {
+    const wo = phasenListe(l);
+    const teile = [x.vorsorge && `die Altersvorsorge von ${F(x.vorsorge)}`, x.steuern && `der auf den Ehegattenunterhalt entfallende Steueranteil von ${F(x.steuern)}`].filter(Boolean);
+    const mehrere = teile.length > 1;
+    return satz(`Nicht zum Betreuungsunterhalt ${mehrere ? 'gehören' : 'gehört'} ${wo ? `${wo} ` : ''}${aufzaehlung(teile)}.${fall.ehegattenunterhalt ? ` ${mehrere ? 'Beides ist' : 'Dieser Betrag ist'} beim Ehegattenunterhalt zu berücksichtigen.` : ''}`, [`${id}/bedarf`, `${id}/manko`], l);
+  })]);
 
   const beteiligung = phasen.filter((p) => hinweis(p, 'beteiligung_obhutsinhaber'));
   const beteiligungBloecke = beteiligung.length ? [
@@ -420,7 +427,7 @@ export function erstelleUnterhaltstext(fall) {
   } else dispositiv.push([satz(platz('Teuerung: ob und in welchem Ausmass die Beiträge angepasst werden (Art. 301a lit. d ZPO)'), ['ermessen/dispositiv'])]);
 
   // Hinweise des Rechenkerns, die der Text nicht selbst aufnimmt
-  const WARNUNGEN = ['gemischte_obhut', 'eingriff_existenzminimum', 'anpassung_ungedeckt', 'gegenlaeufig', 'sparquote', 'manko_ohne_anspruch'];
+  const WARNUNGEN = ['gemischte_obhut', 'eingriff_existenzminimum', 'anpassung_ungedeckt', 'gegenlaeufig', 'sparquote', 'manko_ohne_anspruch', 'matrix_ungeeignet'];
   const warnungen = phasen.flatMap((p) => p.ergebnis.hinweise.filter((h) => WARNUNGEN.includes(h.art)).map((h) => ({ phase: p.nr, ...h })));
 
   // Wo sind die offenen Punkte auszufüllen?

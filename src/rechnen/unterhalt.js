@@ -12,7 +12,7 @@
 //            { art: 'ueberschussanteil', kind, betrag }
 //            { art: 'barunterhalt', kind, betrag }          zu zahlender Betrag
 //            { art: 'ehegattenunterhalt_hoechstens', betrag }
-import { RUNDUNG } from '../einstellungen.js';
+import { MATRIX_MINDESTANTEIL, RUNDUNG } from '../einstellungen.js';
 import { VOLL, bedarfBis, pruefePositionen } from './bedarf.js';
 import { rund, summe, text } from './geld.js';
 
@@ -62,20 +62,26 @@ function pruefe(e) {
   }
 }
 
+// Bedarf einer einzelnen Etappe, soweit er bei Aufstockung bis `stufe` und `teil` gedeckt ist.
+const etappe = (person, art, stufe, teil = 0) => (stufe < 0 ? 0 : bedarfBis(person, stufe, teil, (x) => x.stufe === 'fam' && x.etappe === art));
+
 // Der Teil eines Mankos, den der andere Elternteil über Betreuungsunterhalt tragen muss.
-function betreuungsteil(elternteil, manko) {
+// `ohne`: Teil des Mankos, der nicht dazugehört (Vorsorge, Steuern auf dem Ehegattenunterhalt).
+function betreuungsteil(elternteil, manko, ohne = 0) {
   const b = elternteil.mankoBetreuungsbedingt;
-  return typeof b === 'number' ? Math.min(b, manko) : b ? manko : 0;
+  const basis = plus(manko - ohne);
+  return typeof b === 'number' ? Math.min(b, basis) : b ? basis : 0;
 }
+// Dasselbe für eine Stufe des Existenzminimums, ohne Steueranteil des Ehegattenunterhalts
+export const betreuungsbedarf = (p, stufe, teil = 0) => betreuungsteil(p, plus(bedarfBis(p, stufe, teil) - p.einkommen), etappe(p, 'vorsorge', stufe, teil));
 
 // Wie weit reichen die Mittel? Ergibt den gedeckten Bedarf je Person.
 function deckung(e, minderjaehrige) {
-  const ersatzfaehig = (p, manko) => (e.ehegattenunterhalt ? manko : betreuungsteil(p, manko));
   const netto = (k, stufe, teil) => plus(bedarfBis(k, stufe, teil) - k.einkommen);
   const saldo = (stufe, teil = 0) =>
     summe(e.eltern, (p) => {
       const d = p.einkommen - bedarfBis(p, stufe, teil);
-      return d >= 0 ? d : -ersatzfaehig(p, -d);
+      return d >= 0 ? d : e.ehegattenunterhalt ? d : -betreuungsbedarf(p, stufe, teil);
     }) - summe(minderjaehrige, (k) => netto(k, stufe, teil));
 
   if (saldo(0) >= 0) {
@@ -143,7 +149,7 @@ export function berechnePhase(e) {
   const voll = d.stufe === VOLL;
   const kapazitaet = proId(e.eltern, (p) => plus(p.einkommen - d.eltern[p.id]));
   const manko = proId(e.eltern, (p) => plus(d.eltern[p.id] - p.einkommen));
-  const betreuung = proId(e.eltern, (p) => (minderjaehrige.length ? betreuungsteil(p, manko[p.id]) : 0));
+  const betreuung = proId(e.eltern, (p) => (minderjaehrige.length ? betreuungsteil(p, manko[p.id], etappe(p, 'vorsorge', d.stufe, d.teil)) : 0));
   for (const p of e.eltern) {
     const ungedeckt = manko[p.id] - betreuung[p.id];
     if (!e.ehegattenunterhalt && ungedeckt > 0) {
@@ -186,6 +192,29 @@ export function berechnePhase(e) {
 
   // --- Barunterhalt: wer trägt wie viel, was ist zu überweisen?
   const ziel = (p) => d.eltern[p.id] + anteil[p.id] + sparquote[p.id];
+
+  // --- Steuern auf dem Ehegattenunterhalt gehören nicht in den Betreuungsunterhalt. Ihr Anteil entspricht dem Verhältnis des
+  // Ehegattenunterhalts zu eigenem Einkommen, Betreuungs- und Ehegattenunterhalt. Weil sich beide bedingen, wird wiederholt gerechnet.
+  const ausgeschieden = proId(e.eltern, (p) => ({ vorsorge: betreuung[p.id] ? etappe(p, 'vorsorge', d.stufe, d.teil) : 0, steuern: 0 }));
+  if (e.ehegattenunterhalt) {
+    const hoechstens = anpassung('ehegattenunterhalt_hoechstens')?.betrag ?? Infinity;
+    for (const p of e.eltern) {
+      const steuern = etappe(p, 'steuern', d.stufe, d.teil);
+      if (!betreuung[p.id] || !steuern) continue;
+      const { vorsorge } = ausgeschieden[p.id];
+      let teil = 0;
+      let bu = betreuung[p.id];
+      for (let i = 0; i < 100; i += 1) {
+        bu = betreuungsteil(p, manko[p.id], vorsorge + teil);
+        const ehe = Math.min(plus(ziel(p) - p.einkommen - bu), hoechstens);
+        teil = (steuern * ehe) / (p.einkommen + bu + ehe);
+      }
+      betreuung[p.id] = Math.round(bu);
+      ausgeschieden[p.id].steuern = Math.round(teil);
+    }
+  }
+  // Liegt schon der eingegebene Höchstbetrag darunter, bestimmt er den Betreuungsunterhalt und nichts wird zusätzlich ausgeschieden.
+  for (const p of e.eltern) if (betreuung[p.id] === p.mankoBetreuungsbedingt) ausgeschieden[p.id] = { vorsorge: 0, steuern: 0 };
   const leistung = proId(e.eltern, (p) => (nurPflichtiger ? kapazitaet[p.id] : plus(p.einkommen - ziel(p))));
   if (leistung[A.id] + leistung[B.id] === 0) Object.assign(leistung, kapazitaet);
 
@@ -200,8 +229,17 @@ export function berechnePhase(e) {
       if (RUNDUNG.matrixAufGanzeProzent) quoteA = Math.round(quoteA * 100) / 100;
     }
     const traegtA = Math.round(anspruch * quoteA);
-    return { kind: k, anspruch, quote: { [A.id]: quoteA, [B.id]: 1 - quoteA }, traegt: { [A.id]: traegtA, [B.id]: anspruch - traegtA } };
+    return { kind: k, anspruch, matrix: k.obhut === ALTERNIEREND && k.betreuung[A.id] !== k.betreuung[B.id] && leistung[A.id] > 0 && leistung[B.id] > 0, quote: { [A.id]: quoteA, [B.id]: 1 - quoteA }, traegt: { [A.id]: traegtA, [B.id]: anspruch - traegtA } };
   });
+  // Wo die Matrix keine brauchbaren Ergebnisse liefert, ist der Barunterhalt nach Ermessen zu bestimmen.
+  for (const { kind: k, quote } of bar.filter((b) => b.matrix && !anpassung('barunterhalt', b.kind.id))) {
+    const haupt = k.betreuung[A.id] > k.betreuung[B.id] ? A.id : B.id;
+    const gruende = [];
+    if (leistung[haupt] > leistung[anderer(haupt).id]) gruende.push(`${haupt} betreut mehr und ist zugleich leistungsfähiger`);
+    const klein = e.eltern.find((p) => quote[p.id] < MATRIX_MINDESTANTEIL);
+    if (klein) gruende.push(`auf ${klein.id} entfielen nur ${Math.round(quote[klein.id] * 100)} % des Barunterhalts`);
+    if (gruende.length) hinweis('matrix_ungeeignet', `${k.id}: Die Aufteilung nach der Matrix ist hier besonders zu prüfen, denn ${gruende.join(', und ')}. Allenfalls ist der Barunterhalt mit einer Anpassung nach Ermessen festzusetzen (BGE 147 III 265 E. 5.5).`);
+  }
   // Niemand trägt mehr, als über dem eigenen Existenzminimum bleibt; den Rest trägt der andere, soweit er kann.
   for (const p of e.eltern) {
     const soll = bar.map((b) => b.traegt[p.id]);
@@ -313,7 +351,7 @@ export function berechnePhase(e) {
     stufe: d.stufe < 0 ? 'mangel' : voll ? 'familienrechtlich' : 'teilweise',
     ueberschuss,
     ueberschussbasis: nurPflichtiger ? 'pflichtiger' : 'familie',
-    eltern: proId(e.eltern, (p) => ({ einkommen: p.einkommen, bedarf: bedarfBis(p, VOLL), gedeckterBedarf: d.eltern[p.id], ueberschussanteil: anteil[p.id], leistungsfaehigkeit: leistung[p.id], verbleibt: rest[p.id] })),
+    eltern: proId(e.eltern, (p) => ({ einkommen: p.einkommen, bedarf: bedarfBis(p, VOLL), gedeckterBedarf: d.eltern[p.id], ueberschussanteil: anteil[p.id], leistungsfaehigkeit: leistung[p.id], ausgeschieden: ausgeschieden[p.id], verbleibt: rest[p.id] })),
     kinder,
     volljaehrige: erwachsene,
     ehegatte,

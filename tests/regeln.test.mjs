@@ -48,6 +48,63 @@ test('Betreuungsunterhalt deckt das Manko, ohne Überschussanteil', () => {
   assert.equal(e.eltern.P.verbleibt, fr(400));
 });
 
+// Zahlen aus der öffentlichen Vorschau der Tabelle 11 auf berechnungsblaetter.ch (Auflage Oktober 2025, dort auf Franken gerundet)
+const tabelle11 = (manko = true) => ({
+  zivilstand: 'verheiratet', ehegattenunterhalt: true,
+  eltern: [
+    { id: 'P', einkommen: fr(10833), bedarf: [be(3640), fam(690, 'steuern')] },
+    { id: 'O', einkommen: fr(1950), bedarf: [be(3114), fam(446, 'steuern'), fam(602, 'vorsorge')], mankoBetreuungsbedingt: manko },
+  ],
+  kinder: [
+    { id: 'T', einkommen: fr(250), bedarf: [be(1230), fam(160, 'steuern')], obhut: 'O' },
+    { id: 'S', einkommen: fr(250), bedarf: [be(1010), fam(138, 'steuern')], obhut: 'O' },
+  ],
+});
+
+test('Vorsorge und Steuern auf dem Ehegattenunterhalt gehören nicht in den Betreuungsunterhalt', () => {
+  const nahe = (ist, soll) => assert.ok(Math.abs(ist - fr(soll)) <= 200, `${ist / 100} statt ${soll}`);
+  const e = berechnePhase(tabelle11());
+  nahe(e.kinder[0].barunterhalt, 1516);
+  nahe(e.kinder[1].barunterhalt, 1274);
+  nahe(e.kinder[0].betreuungsunterhalt, 738);
+  nahe(e.kinder[1].betreuungsunterhalt, 738);
+  nahe(e.ehegatte.betrag, 1487);
+  nahe(e.eltern.O.ausgeschieden.steuern, 135);
+  assert.equal(e.eltern.O.ausgeschieden.vorsorge, fr(602));
+  // Ein Höchstbetrag darüber ändert nichts, einer darunter gilt; das Total bleibt gleich
+  assert.equal(berechnePhase(tabelle11(fr(1800))).ehegatte.betrag, e.ehegatte.betrag);
+  const tief = berechnePhase(tabelle11(fr(1000)));
+  assert.equal(tief.kinder[0].betreuungsunterhalt, fr(500));
+  assert.deepEqual(tief.eltern.O.ausgeschieden, { vorsorge: 0, steuern: 0 });
+  const total = (x) => x.ehegatte.betrag + x.kinder.reduce((t, k) => t + k.barunterhalt + k.betreuungsunterhalt, 0);
+  assert.equal(total(tief), total(e));
+});
+
+test('Ohne Ehegattenunterhalt bleibt die Vorsorge ausser Betracht, die Steuern bleiben im Betreuungsunterhalt', () => {
+  const e = berechnePhase({ ...tabelle11(), zivilstand: 'unverheiratet', ehegattenunterhalt: false });
+  assert.equal(e.kinder[0].betreuungsunterhalt + e.kinder[1].betreuungsunterhalt, fr(1610));
+  assert.equal(e.eltern.O.ausgeschieden.steuern, 0);
+  assert.ok(hat(e, 'manko_ohne_anspruch'));
+});
+
+test('Begrenzter Ehegattenunterhalt: nur die Steuern auf dem begrenzten Betrag werden ausgeschieden', () => {
+  const e = berechnePhase({ ...tabelle11(), anpassungen: [{ art: 'ehegattenunterhalt_hoechstens', betrag: 0, grund: 'Kein Anspruch.' }] });
+  assert.equal(e.ehegatte.betrag, 0);
+  assert.equal(e.kinder[0].betreuungsunterhalt + e.kinder[1].betreuungsunterhalt, fr(1610));
+});
+
+test('Matrix: Hinweis, wo sie keine brauchbaren Ergebnisse liefert', () => {
+  const f = (betreuungP, einkommenP, einkommenO, mehr = {}) => berechnePhase(fall({
+    eltern: [{ id: 'P', einkommen: fr(einkommenP), bedarf: [be(3000)] }, { id: 'O', einkommen: fr(einkommenO), bedarf: [be(3000)] }],
+    kinder: [{ id: 'K', einkommen: 0, bedarf: [be(600, 'P'), be(600, 'O')], obhut: 'alternierend', betreuung: { P: betreuungP, O: 100 - betreuungP } }], ...mehr,
+  }));
+  assert.ok(hat(f(65, 9000, 7500), 'matrix_ungeeignet')); // P betreut mehr und ist leistungsfähiger
+  assert.ok(hat(f(30, 9000, 6400), 'matrix_ungeeignet')); // O trüge weniger als 20 %
+  assert.ok(!hat(f(50, 9000, 6400), 'matrix_ungeeignet')); // hälftige Betreuung: nur Leistungsfähigkeit
+  assert.ok(!hat(f(40, 7000, 6800), 'matrix_ungeeignet'));
+  assert.ok(!hat(f(65, 9000, 7500, { anpassungen: [{ art: 'barunterhalt', kind: 'K', betrag: 0, grund: 'Ermessen.' }] }), 'matrix_ungeeignet'));
+});
+
 test('Mangelfall: Existenzminimum des Pflichtigen bleibt, Barunterhalt geht vor', () => {
   const f = betreuend();
   f.eltern[0].einkommen = fr(4500);
@@ -127,7 +184,7 @@ test('Zufallsfälle: Mittel gehen auf, niemand zahlt aus dem Existenzminimum', (
   for (let i = 0; i < 5000; i += 1) {
     const verheiratet = z(2) === 0;
     const alt = z(2) === 0;
-    const el = (id) => ({ id, einkommen: z(1200000), bedarf: [be(2000 + z(2500)), fam(z(800), 'steuern'), fam(150, 'pauschale'), fam(z(500), 'uebrige')], mankoBetreuungsbedingt: z(2) === 0 });
+    const el = (id) => ({ id, einkommen: z(1200000), bedarf: [be(2000 + z(2500)), fam(z(800), 'steuern'), fam(150, 'pauschale'), fam(z(500), 'uebrige'), ...(z(2) ? [fam(z(700), 'vorsorge')] : [])], mankoBetreuungsbedingt: z(2) === 0 });
     const bp = 10 + z(80);
     const kinder = Array.from({ length: 1 + z(3) }, (_, n) => ({
       id: `K${n}`, einkommen: fr(z(350)), bedarf: [be(300 + z(900), 'O'), fam(z(150), 'steuern', 'O'), ...(alt ? [be(z(500), 'P')] : [])],
