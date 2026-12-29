@@ -14,7 +14,7 @@ const MANKO = [{ id: 'ja', text: 'ganz betreuungsbedingt' }, { id: 'hoechstens',
 <template>
   <section class="space-y-2" :data-ziel="`${person.id}/einkommen`">
     <h2 class="font-semibold">Einkommen</h2>
-    <PostenTabelle :form="form" :person="person" :name="name" feld="einkommen" />
+    <PostenTabelle :form="form" :person="person" :name="name" feld="einkommen" :kind="kind" :eltern-namen="elternNamen" />
     <label class="block text-xs" :data-ziel="`${person.id}/wuerdigungEinkommen`">Würdigung zum Einkommen<textarea v-model="person.wuerdigungEinkommen" rows="2" class="textarea textarea-sm w-full"></textarea></label>
   </section>
   <section class="mt-6 space-y-2" :data-ziel="`${person.id}/bedarf`">

@@ -20,6 +20,16 @@ test('Aargauer Fall ergibt über das Formular die Beiträge des Aargauer Entsche
   assert.ok(JSON.stringify(t.erwaegungen).includes("Fr. 1'390.-- abzüglich Wohnkostenanteil der Kinder von Fr. 500.--"));
 });
 
+test('Bezug der Familienzulagen: Übersetzung, Speichern, ältere Fälle ohne Angabe', () => {
+  const f = aargau();
+  f.kinder[0].einkommen[0].bezug = 'e1';
+  const g = ergaenze(JSON.parse(JSON.stringify(f)));
+  assert.equal(zuFall(g).fall.phasen[0].kinder.k1.einkommen[0].bezug, 'e1');
+  assert.deepEqual(beitraege(g), ENTSCHEID); // alleinige Obhut: ohne Wirkung
+  delete f.kinder[0].einkommen[0].bezug;
+  assert.equal(ergaenze(JSON.parse(JSON.stringify(f))).kinder[0].einkommen[0].bezug, '');
+});
+
 test('Beträge lesen', () => {
   assert.equal(betrag("Fr. 1'390.50"), 139050);
   assert.equal(betrag('16080/12'), 134000);

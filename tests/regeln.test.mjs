@@ -105,6 +105,42 @@ test('Matrix: Hinweis, wo sie keine brauchbaren Ergebnisse liefert', () => {
   assert.ok(!hat(f(65, 9000, 7500, { anpassungen: [{ art: 'barunterhalt', kind: 'K', betrag: 0, grund: 'Ermessen.' }] }), 'matrix_ungeeignet'));
 });
 
+test('Alternierende Obhut: Der Bezüger behält die Familienzulagen, der Ausgleich berücksichtigt sie', () => {
+  const f = (bezug, mehr = {}) => berechnePhase(fall({
+    eltern: [{ id: 'P', einkommen: fr(8000), bedarf: [be(4000)] }, { id: 'O', einkommen: fr(5000), bedarf: [be(4000)] }],
+    kinder: [{ id: 'K', einkommen: fr(300), bedarf: [be(600, 'P'), be(600, 'O')], obhut: 'alternierend', betreuung: { P: 50, O: 50 }, bezug }], ...mehr,
+  }));
+  const ohne = f();
+  const O = f({ O: fr(300) });
+  const P = f({ P: fr(300) });
+  assert.ok(hat(ohne, 'bezug_offen') && !hat(O, 'bezug_offen') && !hat(P, 'bezug_offen'));
+  assert.equal(O.kinder[0].barunterhalt, ohne.kinder[0].barunterhalt);
+  assert.equal(P.kinder[0].barunterhalt, O.kinder[0].barunterhalt + fr(300));
+  assert.deepEqual(P.eltern.P.verbleibt, O.eltern.P.verbleibt); // wirtschaftlich gleich
+  // Angepasster Betrag: Die Zulage deckt einen Teil der Last des Pflichtigen
+  const a = f({ P: fr(300) }, { anpassungen: [{ art: 'barunterhalt', kind: 'K', betrag: fr(500), grund: 'Ermessen.' }] }).kinder[0];
+  assert.equal(a.traegt.P, fr(500) + a.direkt.P - fr(300));
+  assert.equal(a.traegt.P + a.traegt.O, a.anspruch);
+  assert.throws(() => f({ P: fr(301) }), /Bezug/);
+});
+
+test('Familienzulagen über dem Bedarf des Kindes erhöhen den Ausgleich nicht', () => {
+  const e = berechnePhase(fall({
+    eltern: [{ id: 'P', einkommen: fr(4000), bedarf: [be(4000)] }, { id: 'O', einkommen: fr(4000), bedarf: [be(4000)] }],
+    kinder: [{ id: 'K', einkommen: fr(500), bedarf: [be(100, 'P'), be(100, 'O')], obhut: 'alternierend', betreuung: { P: 50, O: 50 }, bezug: { P: fr(500) } }],
+  }));
+  assert.equal(e.kinder[0].von, 'P');
+  assert.equal(e.kinder[0].barunterhalt, fr(100));
+});
+
+test('Alleinige Obhut: Der Bezug ändert den Beitrag nicht', () => {
+  const f = betreuend();
+  f.kinder[0].einkommen = fr(200);
+  const vorher = berechnePhase(structuredClone(f)).beitraege;
+  f.kinder[0].bezug = { P: fr(200) };
+  assert.deepEqual(berechnePhase(f).beitraege, vorher);
+});
+
 test('Mangelfall: Existenzminimum des Pflichtigen bleibt, Barunterhalt geht vor', () => {
   const f = betreuend();
   f.eltern[0].einkommen = fr(4500);
@@ -192,6 +228,7 @@ test('Zufallsfälle: Mittel gehen auf, niemand zahlt aus dem Existenzminimum', (
     }));
     const ein = { zivilstand: verheiratet ? 'verheiratet' : 'unverheiratet', ehegattenunterhalt: verheiratet, eltern: [el('P'), el('O')], kinder };
     if (!alt) ein.eltern[0].mankoBetreuungsbedingt = false;
+    for (const k of kinder) { const zuP = z(2) ? k.einkommen : 0; k.bezug = { P: zuP, O: k.einkommen - zuP }; }
     const e = berechnePhase(ein);
     const info = JSON.stringify(ein);
     for (const p of ein.eltern) {
@@ -204,6 +241,11 @@ test('Zufallsfälle: Mittel gehen auf, niemand zahlt aus dem Existenzminimum', (
     for (const k of e.kinder) {
       assert.ok(k.barunterhalt >= 0 && k.betreuungsunterhalt >= 0, info);
       assert.ok(Math.abs(k.traegt.P + k.traegt.O - k.anspruch) <= 20, `${JSON.stringify(k)} ${info}`);
+      // Mit bekanntem Bezüger geht der Ausgleich für beide Eltern auf: getragen + bezogen = direkt bezahlt ± Beitrag
+      if (alt && Math.abs(k.traegt.P + k.traegt.O - k.anspruch) <= 2) for (const id of ['P', 'O']) {
+        const saldo = k.traegt[id] + k.bezogen[id] - k.direkt[id] - (k.von === id ? k.barunterhalt : -k.barunterhalt);
+        assert.ok(Math.abs(saldo) <= 20, `${saldo} ${JSON.stringify(k)} ${info}`);
+      }
     }
   }
 });

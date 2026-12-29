@@ -22,7 +22,7 @@ onBeforeUnmount(() => removeEventListener('hashchange', pruefe));
 
       <h3>In sechs Schritten zum Text</h3>
       <ol>
-        <li><b>Fall:</b> Verfahren, Parteien, Kinder und Obhut erfassen. Ändern sich die Verhältnisse, eine weitere Phase einfügen. Die App schlägt Phasen nach Alter und Schulstufe der Kinder vor.</li>
+        <li><b>Fall:</b> Verfahren, Parteien, Kinder und Obhut erfassen. Bei alternierender Obhut beim Kind unter «Familienzulagen», «Details», angeben, wer sie bezieht. Ändern sich die Verhältnisse, eine weitere Phase einfügen. Die App schlägt Phasen nach Alter und Schulstufe der Kinder vor.</li>
         <li><b>Belege:</b> Zuerst die Namen eintragen, wie sie in den Belegen stehen, und wählen, wer das Dossier eingereicht hat. Dann das PDF wählen. Jeden Vorschlag mit der Seite rechts vergleichen und übernehmen, ändern oder verwerfen. Ein Klick auf einen Betrag im PDF setzt ihn beim gewählten Vorschlag ein.</li>
         <li><b>Einkommen und Bedarf:</b> Unter dem Namen jeder Person Posten ergänzen und anpassen. Der graue Grundbetrag ist der Standardwert; wer einen anderen Betrag einträgt, ersetzt ihn. Unter «Details» stehen Status, Beleg und Würdigung.</li>
         <li><b>Steuern:</b> Bei Wohnsitz im Kanton Luzern die Schätzung prüfen und in den Bedarf übernehmen. Sonst die Steuern von Hand eintragen.</li>

@@ -80,9 +80,12 @@ function eingaben(fall, p, jahr, angaben, empfang, fest) {
     }
     roh[haupt].haushalt += 1;
     delete roh[anderer(haupt)].kindEinkuenfte[id];
-    if (einkuenfte) {
-      roh[haupt].erhalten += einkuenfte;
-      roh[haupt].kindEinkuenfte[id] = (roh[haupt].kindEinkuenfte[id] ?? 0) + einkuenfte;
+    // Familienzulagen versteuert, wer sie bezieht; bei alleiniger Obhut werden sie weitergeleitet
+    const beimAnderen = alternierend ? jahr12(k.einkommen.filter((x) => !kindErwerb(x) && x.bezug === anderer(haupt))) : 0;
+    roh[anderer(haupt)].erhalten += beimAnderen;
+    if (einkuenfte > beimAnderen) {
+      roh[haupt].erhalten += einkuenfte - beimAnderen;
+      roh[haupt].kindEinkuenfte[id] = (roh[haupt].kindEinkuenfte[id] ?? 0) + einkuenfte - beimAnderen;
     }
     // Massgebend sind die Verhältnisse am Ende des Steuerjahres
     const unter14 = !geboren || `${Number(geboren.slice(0, 4)) + 14}${geboren.slice(4)}` > `${jahr}-12-31`;

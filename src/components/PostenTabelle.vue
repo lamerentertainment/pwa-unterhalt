@@ -64,6 +64,7 @@ const HINWEIS = {
                 <label v-if="kind" class="block text-xs">Kosten fallen an bei<select v-model="x.bei" class="select select-sm w-full"><option value="">– Obhutsinhaber –</option><option v-for="e in elternNamen" :key="e.id" :value="e.id">{{ e.text }}</option></select></label>
                 <label class="block text-xs">Herleitung<input v-model="x.herleitung" class="input input-sm w-full" placeholder="z. B. 20 Tage zu Fr. 11.--" /></label>
               </template>
+              <label v-if="kind && feld === 'einkommen'" class="block text-xs" title="Wirkt nur bei alternierender Obhut: Wer die Zulagen bezieht, behält sie. Bei alleiniger Obhut sind sie zusätzlich zum Beitrag geschuldet.">Bezogen von (bei alternierender Obhut)<select v-model="x.bezug" class="select select-sm w-full"><option value="">– nicht angegeben –</option><option v-for="e in elternNamen" :key="e.id" :value="e.id">{{ e.text }}</option></select></label>
               <label class="block text-xs">Beleg<input v-model="x.beleg" class="input input-sm w-full" placeholder="z. B. kläg.Bel. 4" /></label>
               <label v-if="feld === 'einkommen'" class="flex items-center gap-2 text-sm"><input v-model="x.hypothetisch" type="checkbox" class="checkbox checkbox-sm" /> hypothetisches Einkommen</label>
               <label class="block text-xs sm:col-span-2">Würdigung (erscheint im Text)<textarea v-model="x.wuerdigung" rows="2" class="textarea textarea-sm w-full"></textarea></label>

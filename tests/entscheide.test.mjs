@@ -4,6 +4,8 @@ import { berechnePhase } from '../src/rechnen/unterhalt.js';
 import { fr, rund } from '../src/rechnen/geld.js';
 import ag from './faelle/ag-zsu-2025-372.mjs';
 import sg from './faelle/sg-fs-2024-26.mjs';
+import { fall as ag208, erwartet as ag208Soll } from './faelle/ag-zsu-2025-208.mjs';
+import { berechneFall } from '../src/fall.js';
 
 const betrag = (e, fuer) => {
   const b = e.beitraege.find((x) => x.fuer === fuer);
@@ -20,6 +22,15 @@ for (const f of ag) {
     for (const [id, x] of Object.entries(f.beitraege)) assert.equal(betrag(e, id), fr(x), id);
   });
 }
+
+test('OGer AG ZSU.2025.208: alternierende Obhut, der Pflichtige behält die Kinderzulagen', () => {
+  berechneFall(ag208).forEach(({ ergebnis: e }, i) => {
+    const { ueberschuss, ...beitraege } = ag208Soll[i];
+    assert.equal(e.ueberschuss, fr(ueberschuss));
+    for (const [id, x] of Object.entries(beitraege)) assert.equal(betrag(e, id), fr(x), `Phase ${i + 1}, ${id}`);
+    assert.ok(!hat(e, 'bezug_offen'));
+  });
+});
 
 for (const f of sg) {
   test(`KGer SG FS.2024.26-EZE2, ${f.name}`, () => {

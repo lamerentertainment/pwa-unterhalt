@@ -4,14 +4,14 @@ Zweistufig-konkrete Methode mit Überschussverteilung, je Phase. Beträge in gan
 
 ## Ablauf und Fundstellen
 
-1. **Einkommen** je Person. Kinderzulagen zählen beim Kind und sind zusätzlich zum Beitrag geschuldet, wenn der Pflichtige sie bezieht.
+1. **Einkommen** je Person. Kinderzulagen zählen beim Kind. Bei alleiniger Obhut sind sie zusätzlich zum Beitrag geschuldet, wenn der Pflichtige sie bezieht. Bei alternierender Obhut behält sie, wer sie bezieht (OGer AG ZSU.2025.208 E. 3.9; Bähler/Spycher, Merkblatt alternierende Betreuung, Fn. 9: Art. 285a Abs. 1 ZGB nicht anwendbar).
 2. **Existenzminimum** in Stufen: betreibungsrechtlich, dann Steuern, Pauschale, übrige Posten, zuletzt Altersvorsorge (BGE 147 III 265 E. 7.2 und 7.3).
 3. **Mangelfall**: eigenes Existenzminimum der Pflichtigen, Barunterhalt, Betreuungsunterhalt, Ehegatte (E. 7.3). Der Fehlbetrag der Kinder wird ausgewiesen.
 4. **Volljährige** Kinder nach dem familienrechtlichen Existenzminimum aller übrigen, vor dem Überschuss, ohne Anteil daran (E. 7.3).
 5. **Überschuss** abzüglich Sparquote, Eltern 2 Köpfe, minderjährige Kinder 1 Kopf (E. 7.3):
    - verheiratet, geschieden oder alternierende Obhut: Gesamtrechnung (BGE 152 III 81 E. 5.4)
    - unverheiratet und alleinige Obhut: nur Pflichtiger und Kinder (BGE 149 III 441 E. 2.7)
-6. **Barunterhalt**: bei alleiniger Obhut trägt ihn der andere Elternteil (E. 5.5), höchstens bis zum eigenen Existenzminimum (E. 8.3.1). Bei alternierender Obhut nach der Matrix: Quote A = LA × BB / (LA × BB + LB × BA), L = Einkommen abzüglich Bedarf und eigenem Überschussanteil, B = Betreuungsanteil (KGer SG FS.2024.26-EZE2 E. III.8c).
+6. **Barunterhalt**: bei alleiniger Obhut trägt ihn der andere Elternteil (E. 5.5), höchstens bis zum eigenen Existenzminimum (E. 8.3.1). Bei alternierender Obhut nach der Matrix: Quote A = LA × BB / (LA × BB + LB × BA), L = Einkommen abzüglich Bedarf und eigenem Überschussanteil, B = Betreuungsanteil (KGer SG FS.2024.26-EZE2 E. III.8c). Zu überweisen ist der eigene Anteil abzüglich direkt getragener Kosten, zuzüglich der bezogenen Einkünfte des Kindes, soweit sie seinen Bedarf decken.
 7. **Betreuungsunterhalt** = Manko des betreuenden Elternteils, soweit betreuungsbedingt, ohne Überschussanteil. Nicht dazu gehören die Altersvorsorge (Posten der Stufe «Vorsorge») und die Steuern auf dem Ehegattenunterhalt; beides fällt in den Ehegattenunterhalt. Steueranteil = Steuern des Elternteils × Ehegattenunterhalt / (eigenes Einkommen + Betreuungsunterhalt + Ehegattenunterhalt), wiederholt gerechnet. Ein eingegebener Höchstbetrag gilt als Obergrenze nach diesem Abzug.
    Quelle: Spycher/Bähler/Majid, [Kommentar Unterhaltsberechnung](https://berechnungsblaetter.ch/index.php/kommentar-unterhaltsberechnung/) (3. Aufl. Oktober 2025), Ziff. 3.5.6. Die Formel ist aus der öffentlichen Vorschau ihrer Tabelle 11 abgeleitet.
 8. **Ehegattenunterhalt** = übriges Manko plus eigener Überschussanteil.
@@ -34,9 +34,11 @@ Fn. 7, mit Verweis auf von Werdt (dort nicht selbst nachgelesen). Kein Hinweis, 
 | OGer AG ZSU.2025.372 | drei Phasen, Kinder- und Ehegattenunterhalt |
 | BGE 147 III 265 E. 8.3 | Leistungsgrenze der Pflichtigen, Ermessen |
 | KGer SG FS.2024.26-EZE2 | alternierende Obhut 40/60, danach alleinige Obhut |
+| OGer AG ZSU.2025.208 | alternierende Obhut 50/50, der Pflichtige bezieht die Familienzulagen; vier Phasen, Kinder- und Ehegattenunterhalt |
 | Vorschau Tabelle 11, berechnungsblaetter.ch | Bar-, Betreuungs- und Ehegattenunterhalt mit Vorsorge und Steueranteil |
 
 - Aargau ist Posten für Posten nachgebildet. Die Zuteilung der Posten zu den beiden Stufen des Existenzminimums stammt von uns. Beim BGE und bei St. Gallen sind Summen eingesetzt.
+- ZSU.2025.208: Ein Betrag weicht um Fr. 10 ab (Phase 1, D.), weil der Entscheid in der Schlusstabelle offenbar eine verschriebene Prämie einsetzt.
 - Ermessensentscheide der Gerichte sind als Anpassung eingegeben, nicht vom Programm hergeleitet.
 - St. Gallen: Die Tabellen gehen nicht überall auf den Franken auf (Phase 2: 1'776 statt 1'774, Phase 5: 2'944 statt 2'943). Die gerundeten Beiträge stimmen überein.
 - BGE 149 III 441, BGE 152 III 81, Mangelfall, Betreuungs- und Volljährigenunterhalt sind nur mit konstruierten Zahlen geprüft.
@@ -51,7 +53,8 @@ Fn. 7, mit Verweis auf von Werdt (dort nicht selbst nachgelesen). Kein Hinweis, 
 6. Betreuungsunterhalt gleichmässig auf die betreuten Kinder verteilt (ebenso die Voreinstellung von berechnungsblaetter.ch).
 7. Volljährigenunterhalt im Verhältnis der Mittel, die den Eltern nach den übrigen Beiträgen bleiben.
 8. Rundung: Überschussanteile auf 5 Rappen, Beiträge auf 5 Franken (wie AG).
-9. Familienzulagen gelten als beim Empfänger des Beitrags bezogen; sonst sind sie zusätzlich geschuldet (Art. 285a Abs. 1 ZGB).
+9. Familienzulagen: Bei alleiniger Obhut sind sie zusätzlich geschuldet, wenn der Pflichtige sie bezieht (Art. 285a Abs. 1 ZGB). Fehlt bei alternierender Obhut die Angabe des Bezügers, gelten sie als beim Empfänger des Beitrags bezogen; die App meldet das.
+10. Altersvorsorge wird bei knappen Mitteln zuletzt gedeckt, nach den übrigen Posten.
 
 ## Noch nicht abgedeckt
 

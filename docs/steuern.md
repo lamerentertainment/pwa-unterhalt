@@ -18,7 +18,7 @@ Jährlich nachführen: `src/steuern/daten.js` und die Gemeinden. Fehlt ein Jahr,
 1. Einkünfte aus den Einkommensposten mal 12, dazu «Weitere Einkünfte» pro Jahr. Der Empfänger versteuert Kinderalimente, Ehegattenunterhalt und Familienzulagen, der Zahler zieht seine Beiträge ab. Beiträge an Volljährige sind weder abziehbar noch steuerbar.
 2. Berufskosten nur bei Lohn: Posten «Arbeitsweg» und «Auswärtige Verpflegung» bis zum Höchstbetrag, dazu die Pauschale von 3 %. Als Lohn gilt ein Posten nach seinem Text (Lohn, Bonus, Gratifikation …; nicht Ersatzeinkommen oder selbständiger Erwerb).
 3. Versicherungen, Kinder-, Eigen- und Fremdbetreuungsabzug, in Luzern der degressive Sozialabzug.
-4. Familientarif für den Elternteil, der mit dem Kind lebt. Bei alternierender Obhut: wer Kinderalimente erhält, sonst wer mehr betreut, bei gleicher Betreuung wer mehr verdient.
+4. Familientarif für den Elternteil, der mit dem Kind lebt. Bei alternierender Obhut: wer Kinderalimente erhält, sonst wer mehr betreut, bei gleicher Betreuung wer mehr verdient. Familienzulagen versteuert dann, wer sie nach der Eingabe bezieht; einen Steueranteil des Kindes rechnen wir darauf beim anderen Elternteil nicht aus (Annahme).
 5. Die Summe wird auf ganze Franken im Monat gerundet. Beim Empfänger geht der Steueranteil des Kindes in dessen Bedarf, beim Elternteil bleibt der Rest.
 6. Steuern und Unterhalt werden abwechselnd neu gerechnet, bis sie zusammenpassen. Kippt dabei die Zuordnung des Familientarifs hin und her, weil ein kleiner Beitrag von der Steuer selbst abhängt, hält die App sie fest und weist darauf hin.
 

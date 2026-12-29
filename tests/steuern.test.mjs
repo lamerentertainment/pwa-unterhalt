@@ -111,6 +111,22 @@ test('Alternierende Obhut: Steueranteil beim Empfänger, Tarif folgt den Aliment
   assert.ok(f.kinder.every((k) => k.bedarf.filter((x) => x.stufe === 'steuern').every((x) => x.bei === 'e2')));
 });
 
+test('Alternierende Obhut: Familienzulagen versteuert der Elternteil, der sie bezieht', () => {
+  const erhalten = (bezug) => {
+    const f = mitGemeinde(aargau());
+    f.anpassungen = [];
+    for (const k of f.kinder) {
+      k.obhut = { [f.phasen[0].id]: 'alternierend' };
+      for (const x of k.bedarf) if (x.art !== 'grundbetrag') x.bei = 'e2';
+      for (const x of k.einkommen) x.bezug = bezug;
+    }
+    return rechne(f).s.schaetzung[0].eltern;
+  };
+  assert.equal(erhalten('e2').e1.erhalten, 0);
+  assert.ok(erhalten('e1').e1.erhalten > 0);
+  assert.deepEqual(erhalten(''), erhalten('e2'));
+});
+
 test('Volljähriges Kind: Beitrag weder abgezogen noch versteuert, Kinderabzug beim leistungsfähigeren Elternteil', () => {
   const f = mitGemeinde(aargau());
   f.anpassungen = [];

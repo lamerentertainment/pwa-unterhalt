@@ -13,7 +13,8 @@
 // }
 // Phase, je Elternteil: { einkommen: [Posten], bedarf: [Position], sparquote?, mankoBetreuungsbedingt?, mankoGrund? }
 // Phase, je Kind:       { einkommen: [Posten], bedarf: [Position], obhut, betreuung?, volljaehrig? }
-// Posten:   { id?, text, betrag, beleg?, hypothetisch?, wuerdigung? }
+// Posten:   { id?, text, betrag, beleg?, hypothetisch?, wuerdigung?, bezug? }
+//           bezug (nur Kind): Elternteil, dem die Leistung ausgerichtet wird, etwa die Familienzulagen
 // Position: { id?, text, betrag, stufe, etappe?, bei?, herleitung?, beleg?, status?, wuerdigung? }
 //           status: 'belegt' | 'anerkannt' | 'bestritten' | 'pauschale' | 'nicht_belegt'
 import { berechnePhase } from './rechnen/unterhalt.js';
@@ -25,7 +26,10 @@ export function phasenEingabe(fall, phase) {
     zivilstand: fall.zivilstand,
     ehegattenunterhalt: fall.ehegattenunterhalt,
     eltern: fall.eltern.map(({ id }) => person(id, phase.eltern[id])),
-    kinder: fall.kinder.filter(({ id }) => phase.kinder[id]).map(({ id }) => person(id, phase.kinder[id])),
+    kinder: fall.kinder.filter(({ id }) => phase.kinder[id]).map(({ id }) => ({
+      ...person(id, phase.kinder[id]),
+      bezug: Object.fromEntries(fall.eltern.map((e) => [e.id, summe(phase.kinder[id].einkommen.filter((x) => x.bezug === e.id), (x) => x.betrag)])),
+    })),
     anpassungen: phase.anpassungen ?? [],
   };
 }

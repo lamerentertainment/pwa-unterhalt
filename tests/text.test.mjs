@@ -5,6 +5,7 @@ import { dispositivHtml, dispositivText, erwaegungenHtml, erwaegungenText } from
 import { F, partei } from '../src/texte/sprache.js';
 import { fr, rund } from '../src/rechnen/geld.js';
 import { fall as ag } from './faelle/ag-zsu-2025-372.mjs';
+import { fall as ag208 } from './faelle/ag-zsu-2025-208.mjs';
 import * as k from './faelle/konstellationen.mjs';
 
 const alles = (f) => {
@@ -30,6 +31,20 @@ test('KGer SG FS.2024.26-EZE2: Matrix, Wechsel der Obhut, Ermessen', () => {
   const { d, e } = alles(k.sg);
   enthaelt(d, ["Fr. 310.--", "Fr. 565.--", "Fr. 1'085.--", "Fr. 1'300.-- ab 1. September 2026", 'nicht an die Teuerung angepasst']);
   enthaelt(e, ['der Vater 68 % und die Mutter 32 %', 'in den Phasen 1 und 2 unter der alternierenden Obhut', 'nach Ermessen auf']);
+});
+
+test('Familienzulagen bei alternierender Obhut: Bezüger behält sie, ohne Angabe erscheint ein Hinweis', () => {
+  const { d, e, warnungen } = alles(ag208);
+  enthaelt(d, ["Fr. 1'370.--", 'Familienzulagen, die dem Beklagten ausgerichtet werden, verbleiben ihm; sie sind in den Beiträgen berücksichtigt.']);
+  ohne(d, ['Hinzu kommen']);
+  enthaelt(e, ['zuzüglich vom Beklagten bezogene Einkünfte des Kindes\t319.00', 'verbleiben ihm in allen Phasen aufgrund der alternierenden Obhut']);
+  assert.ok(!warnungen.some((h) => h.art === 'bezug_offen'));
+  // Nur für ein Kind und eine Phase nicht angegeben
+  const f = structuredClone(ag208);
+  delete f.phasen[0].kinder.C.einkommen[0].bezug;
+  const t = alles(f);
+  assert.equal(t.warnungen.filter((h) => h.art === 'bezug_offen').length, 1);
+  enthaelt(t.d, ['Hinzu kommen für C. vom 1. Dezember 2023 bis 31. Dezember 2024 allfällige Familienzulagen', 'verbleiben für C. vom 1. Januar 2025']);
 });
 
 test('Mangelfall: Fehlbetrag auf der Stufe des betreibungsrechtlichen Existenzminimums', () => {
@@ -100,7 +115,7 @@ test('Zufallsfälle: Text vollständig, Tabelle stimmt mit der Rechnung überein
       sparquote: z(3) ? 0 : fr(z(400)),
     });
     const kind = (j) => ({
-      einkommen: [{ text: 'Zulage', betrag: fr(z(300)) }],
+      einkommen: [{ text: 'Zulage', betrag: fr(z(300)), ...(z(3) && { bezug: z(2) ? 'V' : 'M' }) }],
       bedarf: [pos('Grundbetrag', 400, 'be', { bei: 'M' }), pos('Krankenkasse', z(200), 'be', { bei: z(2) ? 'V' : 'M' }), pos('Steueranteil', z(90), 'fam', { etappe: 'steuern', bei: 'M' })],
       ...(j === 2 ? { volljaehrig: true } : alt ? { obhut: 'alternierend', betreuung: { V: 40, M: 60 } } : { obhut: 'M' }),
     });

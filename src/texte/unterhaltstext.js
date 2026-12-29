@@ -250,6 +250,8 @@ export function erstelleUnterhaltstext(fall) {
         zeilen.push(zeile(`davon zulasten ${P[e].gen}`, (p) => (l(p) ? kindErg(p, id).traegt[e] : null)));
         const direkt = zeile(`abzüglich ${P[e].von} direkt getragene Kosten`, (p) => (l(p) ? kindErg(p, id).direkt[e] : null));
         if (hatWert(direkt)) zeilen.push(direkt);
+        const bezogen = zeile(`zuzüglich ${P[e].von} bezogene Einkünfte des Kindes`, (p) => (l(p) ? kindErg(p, id).bezogen[e] : null));
+        if (hatWert(bezogen)) zeilen.push(mit(postenVon(id, 'einkommen'), bezogen));
       }
       zeilen.push(zeile('Zu überweisender Barunterhalt', (p) => zahltBar(p, id), 'summe'));
     }
@@ -260,6 +262,10 @@ export function erstelleUnterhaltstext(fall) {
     for (const { x, phasen: l } of vonAn) {
       const wo = phasenListe(l);
       out.push(satz(`Den Barunterhalt von ${N[id]} schuldet ${wo ? `${wo} ` : ''}${P[x.von].nom}.`, [`fall/${id}`], l));
+    }
+    for (const { x: e, phasen: l } of [A, B].flatMap((y) => gruppen((p) => (kindErg(p, id)?.bezogen[y] ? y : null)))) {
+      const wo = phasenListe(l);
+      out.push(satz(`Die Familienzulagen und anderen Einkünfte von ${N[id]}, die ${P[e].dat} ausgerichtet werden, verbleiben ${P[e].ihm} ${wo ? `${wo} ` : ''}aufgrund der alternierenden Obhut und sind beim Ausgleich unter den Eltern berücksichtigt.`, [...postenVon(id, 'einkommen'), `fall/${id}`], l));
     }
     for (const p of phasen) {
       const k = kindErg(p, id);
@@ -378,6 +384,28 @@ export function erstelleUnterhaltstext(fall) {
     }
     return out;
   };
+  // Familienzulagen: zusätzlich geschuldet (Art. 285a Abs. 1 ZGB) oder, wo sie eingerechnet sind, beim Bezüger belassen
+  const zulagen = (r) => {
+    const alle = r.positionen;
+    const eingerechnet = (x, e) => kindErg(x.p, x.id).bezogen[e] > 0;
+    const zu = (l) => {
+      if (l.length === alle.length) return '';
+      const teile = [...new Set(l.map((x) => x.id))].map((id) => {
+        const von = l.filter((x) => x.id === id);
+        return `für ${N[id]}${von.length === alle.filter((x) => x.id === id).length ? '' : ` ${aufzaehlung(von.map((x) => wann(x.p)))}`}`;
+      });
+      return `${aufzaehlung(teile)} `;
+    };
+    const quelle = (l) => l.flatMap((x) => postenVon(x.id, 'einkommen'));
+    const offeneZulagen = alle.filter((x) => !eingerechnet(x, A) && !eingerechnet(x, B));
+    return [
+      ...(offeneZulagen.length ? [satz(`Hinzu kommen ${zu(offeneZulagen)}allfällige Familienzulagen, die ${P[r.von].dat} ausgerichtet werden.`, quelle(offeneZulagen))] : []),
+      ...[A, B].flatMap((e) => {
+        const l = alle.filter((x) => eingerechnet(x, e));
+        return l.length ? [satz(`Familienzulagen, die ${P[e].dat} ausgerichtet werden, verbleiben ${zu(l)}${P[e].ihm}; sie sind in den Beiträgen berücksichtigt.`, quelle(l))] : [];
+      }),
+    ];
+  };
   for (const r of richtungen(minder, (p, id) => {
     const k = kindErg(p, id);
     if (!k) return [];
@@ -391,7 +419,7 @@ export function erstelleUnterhaltstext(fall) {
     dispositiv.push([
       `${P[r.von].Nom} hat ${P[r.an].dat} an den Unterhalt von ${aufzaehlung(ids.map((id) => N[id]))} monatlich im Voraus folgende Beiträge zu bezahlen:`,
       ...ids.flatMap((id) => [...(ids.length > 1 ? [`${N[id]}:`] : []), ...r.positionen.filter((x) => x.id === id).map((x) => satz(`${F(x.bar + x.bu)} ${wann(x.p)}${x.bu ? ` (Barunterhalt ${F(x.bar)}, Betreuungsunterhalt ${F(x.bu)})` : ''}`, kindRechnung(id), [x.p]))]),
-      satz(`Hinzu kommen allfällige Familienzulagen, die ${P[r.von].dat} ausgerichtet werden.`, ids.flatMap((id) => postenVon(id, 'einkommen'))),
+      ...zulagen(r),
     ]);
   }
   if (minder.length && !dispositiv.length) dispositiv.push(['Es wird festgestellt, dass kein Kinderunterhalt geschuldet ist.']);
@@ -427,7 +455,7 @@ export function erstelleUnterhaltstext(fall) {
   } else dispositiv.push([satz(platz('Teuerung: ob und in welchem Ausmass die Beiträge angepasst werden (Art. 301a lit. d ZPO)'), ['ermessen/dispositiv'])]);
 
   // Hinweise des Rechenkerns, die der Text nicht selbst aufnimmt
-  const WARNUNGEN = ['gemischte_obhut', 'eingriff_existenzminimum', 'anpassung_ungedeckt', 'gegenlaeufig', 'sparquote', 'manko_ohne_anspruch', 'matrix_ungeeignet'];
+  const WARNUNGEN = ['gemischte_obhut', 'eingriff_existenzminimum', 'anpassung_ungedeckt', 'gegenlaeufig', 'sparquote', 'manko_ohne_anspruch', 'matrix_ungeeignet', 'bezug_offen'];
   const warnungen = phasen.flatMap((p) => p.ergebnis.hinweise.filter((h) => WARNUNGEN.includes(h.art)).map((h) => ({ phase: p.nr, ...h })));
 
   // Wo sind die offenen Punkte auszufüllen?

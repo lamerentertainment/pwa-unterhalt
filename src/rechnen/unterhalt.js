@@ -6,8 +6,9 @@
 //   ehegattenunterhalt  true, wenn (nach)ehelicher Unterhalt zu prüfen ist
 //   eltern   genau zwei: { id, einkommen, bedarf, sparquote?, mankoBetreuungsbedingt? }
 //            mankoBetreuungsbedingt: true | false | Höchstbetrag
-//   kinder   { id, einkommen, bedarf, obhut, betreuung?, volljaehrig? }
+//   kinder   { id, einkommen, bedarf, obhut, betreuung?, volljaehrig?, bezug? }
 //            obhut: id des Elternteils | 'alternierend'; betreuung: { [elternId]: Prozent }
+//            bezug: { [elternId]: Teil des Einkommens, der diesem Elternteil ausgerichtet wird }, wirkt nur bei alternierender Obhut
 //   anpassungen  Ermessensentscheide, immer mit `grund`:
 //            { art: 'ueberschussanteil', kind, betrag }
 //            { art: 'barunterhalt', kind, betrag }          zu zahlender Betrag
@@ -46,6 +47,8 @@ function pruefe(e) {
     pruefePositionen(p, eltern);
   }
   for (const k of e.kinder) {
+    const bezug = Object.entries(k.bezug ?? {});
+    if (bezug.some(([id, x]) => !eltern.includes(id) || !Number.isInteger(x) || x < 0) || summe(bezug, ([, x]) => x) > k.einkommen) throw new Error(`${k.id}: Bezug der Einkünfte ungültig`);
     if (k.volljaehrig) continue;
     if (k.obhut !== ALTERNIEREND && !eltern.includes(k.obhut)) throw new Error(`${k.id}: Obhut fehlt`);
     if (k.obhut !== ALTERNIEREND) continue;
@@ -257,7 +260,7 @@ export function berechnePhase(e) {
   }
 
   const kinder = bar.map(({ kind: k, anspruch, quote, traegt }) => {
-    // Was beim Elternteil direkt anfällt, bezahlt er selbst; Zulagen gelten als beim Empfänger bezogen.
+    // Was beim Elternteil direkt anfällt, bezahlt er selbst.
     const ganz = bedarfBis(k, VOLL);
     const gedeckt = d.stufe < 0 ? d.kinder[k.id] + Math.min(k.einkommen, bedarfBis(k, 0)) : bedarfBis(k, d.stufe, d.teil);
     const direkt = proId(e.eltern, (p) => {
@@ -265,27 +268,35 @@ export function berechnePhase(e) {
       const anteilDort = k.obhut === ALTERNIEREND ? (anteil[k.id] * k.betreuung[p.id]) / 100 : 0;
       return Math.round((ganz ? (dort * gedeckt) / ganz : 0) + anteilDort);
     });
+    // Bei alternierender Obhut behält der Bezüger die Familienzulagen und deckt damit Kosten des Kindes (OGer AG ZSU.2025.208 E. 3.9).
+    // Zählt nur, was den Bedarf mindert. Ohne Angabe gelten sie als beim Empfänger des Beitrags bezogen.
+    const angerechnet = k.einkommen ? (gedeckt - d.kinder[k.id]) / k.einkommen : 0;
+    const bezogen = proId(e.eltern, (p) => (k.obhut === ALTERNIEREND ? Math.round((k.bezug?.[p.id] ?? 0) * angerechnet) : 0));
+    if (k.obhut === ALTERNIEREND && k.einkommen > summe(Object.values(k.bezug ?? {}))) {
+      hinweis('bezug_offen', `${k.id}: Bei den Einkünften des Kindes (Familienzulagen) fehlt die Angabe, welcher Elternteil sie bezieht. Gerechnet ist, wie wenn sie dem Empfänger des Barunterhalts ausgerichtet würden.`);
+    }
     let von;
     let betrag;
     if (k.obhut !== ALTERNIEREND) {
       von = anderer(k.obhut).id;
       betrag = plus(traegt[von] - direkt[von]);
     } else {
-      const saldoA = traegt[A.id] - direkt[A.id];
-      const saldoB = traegt[B.id] - direkt[B.id];
+      const saldoA = traegt[A.id] - direkt[A.id] + bezogen[A.id];
+      const saldoB = traegt[B.id] - direkt[B.id] + bezogen[B.id];
       von = saldoA >= saldoB ? A.id : B.id;
       betrag = plus(Math.max(saldoA, saldoB));
     }
     const gerechnet = betrag;
     const a = anpassung('barunterhalt', k.id);
     if (a) {
-      if (a.betrag + direkt[von] > kapazitaet[von]) hinweis('eingriff_existenzminimum', `Der angepasste Barunterhalt für ${k.id} greift in das Existenzminimum von ${von} ein.`);
+      const eigen = a.betrag + direkt[von] - bezogen[von];
+      if (eigen > kapazitaet[von]) hinweis('eingriff_existenzminimum', `Der angepasste Barunterhalt für ${k.id} greift in das Existenzminimum von ${von} ein.`);
       betrag = a.betrag;
-      traegt = { ...traegt, [von]: betrag + direkt[von], [anderer(von).id]: plus(anspruch - betrag - direkt[von]) };
+      traegt = { ...traegt, [von]: eigen, [anderer(von).id]: plus(anspruch - eigen) };
     }
     return {
       id: k.id, von, an: anderer(von).id, nettobedarf: d.kinder[k.id], rechnerischerUeberschussanteil: rechnerisch[k.id],
-      ueberschussanteil: anteil[k.id], anspruch, quote, traegt, direkt, gerechnet, barunterhalt: betrag,
+      ueberschussanteil: anteil[k.id], anspruch, quote, traegt, direkt, bezogen, gerechnet, barunterhalt: betrag,
       betreuungsunterhalt: 0, fehlbetrag: d.fehlbetrag.bar[k.id], fehlbetragBetreuung: 0,
     };
   });

@@ -39,8 +39,9 @@ export const STUFEN = [
 let zaehler = 0;
 export const neueId = (art) => `${art}${Date.now().toString(36)}${(zaehler += 1).toString(36)}`;
 
+// bezug (nur Kinder): Elternteil, dem die Leistung ausgerichtet wird
 // fundstellen: Stellen im eingelesenen PDF, siehe belege/uebernahme.js
-export const neuerPosten = (text = '') => ({ id: neueId('p'), text, betraege: {}, hypothetisch: false, beleg: '', fundstellen: [], wuerdigung: '' });
+export const neuerPosten = (text = '') => ({ id: neueId('p'), text, betraege: {}, hypothetisch: false, bezug: '', beleg: '', fundstellen: [], wuerdigung: '' });
 // art: '' | 'grundbetrag' (Standardwert) | 'wohnkosten' (abzüglich Anteil der Kinder) | 'wohnanteil'
 export const neuePosition = (text = '', stufe = 'be', art = '') => ({
   id: neueId('p'), art, text, stufe, bei: '', status: '', betraege: {}, herleitung: '', beleg: '', fundstellen: [], wuerdigung: '',
@@ -239,7 +240,7 @@ export function zuFall(f) {
       const b = lies(am(x.betraege), `${namen[p.id]}, ${x.text || 'Einkommen'}${wo}`);
       if (!b) return [];
       if (leer(x.text)) melde(`${namen[p.id]}, Einkommen`, 'Bezeichnung fehlt.');
-      return [wenn({ id: x.id, text: x.text.trim(), betrag: b, hypothetisch: x.hypothetisch, beleg: x.beleg.trim(), wuerdigung: x.wuerdigung.trim() })];
+      return [wenn({ id: x.id, text: x.text.trim(), betrag: b, hypothetisch: x.hypothetisch, bezug: f.kinder.includes(p) ? x.bezug : '', beleg: x.beleg.trim(), wuerdigung: x.wuerdigung.trim() })];
     });
 
     const rohwert = (p, x) => {
