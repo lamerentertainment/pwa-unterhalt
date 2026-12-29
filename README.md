@@ -30,3 +30,12 @@ npm run build && firebase deploy --only hosting:app   # https://pwa-unterhalt.we
 
 Etappen: 1 Rechenkern · 2 Erwägungen und Dispositiv · 3 Oberfläche mit Handeingabe ·
 4 Belegdossier (OCR aus `pwa-pdf-einfuegen`) · 5 Steuerschätzung (erstellt), Patchwork, Vorsorgeunterhalt, Abänderung.
+
+## Version nachprüfen
+
+Die Fusszeile der App und https://pwa-unterhalt.web.app/version.json nennen den Commit, aus dem die App gebaut
+wurde. Vor dem Deploy committen und pushen, sonst steht dort «lokale Änderungen».
+
+## Lizenz
+
+[MIT](LICENSE)

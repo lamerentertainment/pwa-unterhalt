@@ -22,6 +22,7 @@ import { aendereKuerzel, leere, lies, schliesseDokumente } from './belege/zustan
 import { erstelleUnterhaltstext } from './texte/unterhaltstext.js';
 import { aktiviereNeueFassung, neueFassung, offlineStatus, starteOffline } from './ui/offline.js';
 
+const BUILD = __BUILD__;
 const entwurf = ladeEntwurf();
 const form = ref(entwurf?.formular ?? leeresFormular());
 const fallId = ref(entwurf?.id ?? null);
@@ -243,5 +244,10 @@ const OFFLINE = { start: 'wird vorbereitet', bereit: 'offline bereit', entwicklu
         <VorschauTeil v-else :ergebnis="ergebnis" :namen="namen" :steuern-veraltet="steuernAbweichend && istUebernommen(form)" @steuern="uebernehmeSteuern" @sprung="springe" />
       </div>
     </main>
+    <footer class="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-4 text-xs text-base-content/70">
+      <span>Version {{ BUILD.version }}</span>
+      <span v-if="BUILD.commit">Build <a class="link" :href="`${BUILD.repository}/commit/${BUILD.commit}`" target="_blank" rel="noopener noreferrer">{{ BUILD.commit.slice(0, 7) }}</a><template v-if="BUILD.geaendert"> (lokale Änderungen)</template></span>
+      <a class="link" :href="BUILD.repository" target="_blank" rel="noopener noreferrer">Quellcode (Open Source)</a>
+    </footer>
   </div>
 </template>
